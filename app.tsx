@@ -4,24 +4,27 @@ import {
   experimental_ThreadActionsMenu as ThreadMenu, experimental_ThreadActionsContextMenu as ContextMenu,
   experimental_ThreadStatusGlyph as StatusGlyph, experimental_useProviders,
   experimental_useSidebarThreads, experimental_useSidebarThreadSplit,
-  ThreadTitle, useBbNavigate,
+  ThreadTitle, useBbNavigate, useSdk,
   useSidebarThreadDraft, useSidebarThreadRowStatus, useSidebarThreadShortcut, useSettings,
 } from "@get-bb/plugin-sdk/app";
 import type { PluginThreadListProps, PluginThreadActionTarget, PluginThreadActionsInlineItem } from "@get-bb/plugin-sdk/app";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { buildGroups, groupedRepository, repositoryLinks, type Period, type Repository, type ThreadNode } from "./model";
 import { FolderRow, type RowDrag } from "./folder-row";
 import { STORAGE_KEY, comparePins, effectiveFolderId, folderKey, folderScope, moveOrder, orderedTree, placeThread, siblingKey, threadFolderTarget } from "./preferences";
-import { buildFolderTree, flattenFolders, moveFolder, removeFolder, type FolderNode, type DropPosition } from "./folders";
-import { buildSmartViews, type ActivitySummary } from "./smart-views";
+import { buildFolderTree, flattenFolders, moveFolder, removeFolder, searchFolderTree, type FolderNode, type DropPosition } from "./folders";
+import { buildSmartViews, isWorkIndicator, threadIsWorking, type ActivitySummary } from "./smart-views";
 import { useLayoutPreferences } from "./use-layout-preferences";
 import { useRepositoryData } from "./use-repository-data";
 import "./styles.css";
 
 const ROW_HEIGHT = 40;
+const SINGLE_LINE_ROW_HEIGHT = 32;
 const COMPACT_ROW_HEIGHT = 28;
+const REPOSITORY_PAGE_SIZE = 10;
 const DRAG_TYPE = "application/x-thread-house";
 const periods: { value: Period; label: string }[] = [
   { value: "1", label: "Last 24 hours" }, { value: "3", label: "Last 3 days" },
@@ -30,14 +33,31 @@ const periods: { value: Period; label: string }[] = [
 type ListRow =
   | { kind: "heading"; key: string; label: string; subtitle?: string; depth: number; count: number; smart?: "input" | "recent" }
   | { kind: "folder"; key: string; node: FolderNode; depth: number }
+  | { kind: "more"; key: string; folderId: string; label: string; depth: number; nextThreadKey: string }
   | { kind: "thread"; key: string; node: ThreadNode; depth: number; groupRepositoryId: string | null; groupRepositoryLabel: string | null; folder: string; scope: string; parentId?: string | null; compact?: boolean; smart?: boolean; pinned?: boolean; summary?: ActivitySummary };
 
-function ThreadRow({ node, depth, groupRepositoryId, groupRepositoryLabel, shortcutTarget, drag, restore, summary, expanded, branchCollapsed, toggle, active, onNavigate, repositories, onAssign, onPath, onMove, tabIndex, compact = false, enhanced = true }: {
-  node: ThreadNode; depth: number; groupRepositoryId: string | null; expanded: boolean; branchCollapsed: boolean;
+function hasPinnedThread(node: ThreadNode): boolean {
+  return (!node.contextOnly && node.thread.isPinned) || node.children.some(hasPinnedThread);
+}
+
+function threadLocation(row: Extract<ListRow, { kind: "thread" }>, enhanced: boolean): string {
+  const { node, summary, groupRepositoryId, groupRepositoryLabel } = row;
+  const branch = node.thread.environment?.branchName;
+  return [
+    summary?.needsInput ? `${summary.needsInput} need input` : null,
+    summary?.running ? `${summary.running} running` : null,
+    enhanced && ((node.repository?.id ?? null) !== groupRepositoryId || (node.repository?.label ?? null) !== groupRepositoryLabel)
+      ? node.repository?.label ?? "Unassigned" : null,
+    branch && branch !== "main" && branch !== "master" ? branch : null,
+    node.contextOnly ? "Parent" : null,
+  ].filter(Boolean).join(" · ");
+}
+
+function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, descendantWork, expanded, branchCollapsed, toggle, active, onNavigate, repositories, onAssign, onPath, onMove, tabIndex, compact = false, enhanced = true }: {
+  node: ThreadNode; depth: number; location: string; expanded: boolean; branchCollapsed: boolean;
   shortcutTarget: boolean; tabIndex: number; onMove(node: ThreadNode): void;
-  groupRepositoryLabel: string | null;
   drag: RowDrag; restore?: () => void;
-  summary?: ActivitySummary;
+  descendantWork: boolean;
   toggle(): void; active: boolean; onNavigate(): void; repositories: Repository[];
   onAssign(threadId: string, path: string | null): Promise<void>; onPath(node: ThreadNode): void;
   enhanced?: boolean;
@@ -70,12 +90,14 @@ function ThreadRow({ node, depth, groupRepositoryId, groupRepositoryLabel, short
   if (enhanced) inline.push({ key: "thread-house/move", group: "thread-house", action: { label: "Move to…", icon: "Folder", run: () => onMove(node) } });
   if (restore) inline.push({ key: "thread-house/automatic-folder", group: "thread-house", action: { label: "Automatic folder", icon: "Folder", run: restore } });
   const provider = providers.find(p => p.id === t.providerId);
-  const location = [summary?.needsInput ? `${summary.needsInput} need input` : null, summary?.running ? `${summary.running} running` : null,
-    enhanced && ((node.repository?.id ?? null) !== groupRepositoryId || (node.repository?.label ?? null) !== groupRepositoryLabel) ? node.repository?.label ?? "Unassigned" : null, t.environment?.branchName].filter(Boolean).join(" · ");
   const indicator = hasUnsubmittedDraft && (t.indicator === "none" || t.indicator === "runtime")
     ? (t.indicator === "runtime" ? "working-draft" : "draft") : t.indicator;
+  const pluginStatus = ["runtime", "unread-error", "waiting-for-input"].includes(indicator) ? null : rowStatus;
+  const primaryWork = pluginStatus ? pluginStatus.tone === "running" : isWorkIndicator(indicator);
+  const primaryUnread = !pluginStatus && (indicator === "unread-error" || indicator === "unread-success");
+  const working = threadIsWorking(t) || descendantWork || rowStatus?.tone === "running";
   return <ContextMenu thread={target} inline={inline}>
-    <div className={`wt-row ${active ? "wt-selected" : ""} ${node.contextOnly ? "wt-context" : ""} ${compact ? "wt-compact" : ""}`}
+    <div className={`wt-row wt-thread-row ${active ? "wt-selected" : ""} ${node.contextOnly ? "wt-context" : ""} ${compact ? "wt-compact" : ""}`}
       role="treeitem" aria-level={depth + 1} aria-expanded={node.children.length ? expanded : undefined}
       data-wt-thread-id={t.id} onDragOver={drag.onDragOver} onDragLeave={drag.onDragLeave} onDrop={drag.onDrop}
       style={{ paddingLeft: 8 + depth * 12 }}>
@@ -89,11 +111,14 @@ function ThreadRow({ node, depth, groupRepositoryId, groupRepositoryLabel, short
         onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); navigate.toThread(t.id); onNavigate(); } }}>
         {!compact && provider ? <ProviderIcon providerKind="agent" provider={provider} className="size-4 shrink-0" /> : null}
         {t.environment?.isWorktree === true ? <span className="wt-worktree" role="img" aria-label="Git worktree" title="Git worktree"><Icon name="Fork" className="size-3 shrink-0" aria-hidden /></span> : null}
-        <span className="wt-thread-text"><span className="wt-title"><ThreadTitle threadId={t.id} /></span>
-          {!compact && location ? <span className="wt-location">{location}{node.contextOnly ? " · Parent" : ""}</span> : null}</span>
+        <span className="wt-thread-text"><span className="wt-title-line"><span className="wt-title"><ThreadTitle threadId={t.id} /></span>
+          {!compact && working && t.isUnread && !primaryUnread
+            ? <span className="wt-unread" role="img" aria-label="Unread" title="Unread" /> : null}</span>
+          {location ? <span className="wt-location" title={location}>{location}</span> : null}</span>
         {compact ? <Icon name="ArrowUpRight" className="size-3 shrink-0" aria-hidden /> : null}
         {!compact && t.isPinned ? <Icon name="Pin" className="size-3 shrink-0" /> : null}
         {!compact ? <StatusGlyph indicator={indicator} rowStatus={rowStatus} /> : null}
+        {!compact && working && !primaryWork ? <StatusGlyph indicator="runtime" size="compact" /> : null}
         {shortcut ? <kbd>{shortcut.label}</kbd> : null}
       </a>
       {enhanced && drag.onDragStart ? <button tabIndex={-1} className="wt-icon-button wt-menu wt-order-handle" aria-label={`Drag to organize ${t.displayTitle}`} title="Drag to organize" draggable
@@ -110,12 +135,33 @@ export function ThreadHouseList(props: PluginThreadListProps) {
 }
 function ProjectThreadList(props: PluginThreadListProps & { enabledProject: string | null }) {
   const { enabledProject } = props;
+  const sdk = useSdk();
+  const [projectRoot, setProjectRoot] = useState<{ projectId: string; hostId: string; path: string } | null>(null);
+  useEffect(() => {
+    if (!enabledProject) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void (async () => {
+      try {
+        const project = await sdk.projects.get({ projectId: enabledProject, signal });
+        if (!signal.aborted) setProjectRoot(project.sources.find(source => source.isDefault) ?? null);
+      } catch {
+        if (!signal.aborted) setProjectRoot(null);
+      }
+    })();
+    return () => controller.abort();
+  }, [sdk, enabledProject]);
   const { status, threads: allThreads, projects } = experimental_useSidebarThreads();
   const threads = allThreads.filter(thread => thread.projectId === enabledProject);
   const storageKey = `${STORAGE_KEY}:${enabledProject ?? "disabled"}`;
   const { preferences, setPreferences, undo, canUndo } = useLayoutPreferences(storageKey);
   const { period } = preferences;
-  const collapsed = useMemo(() => new Set(preferences.collapsed), [preferences.collapsed]);
+  const [search, setSearch] = useState("");
+  const [searchCollapsed, setSearchCollapsed] = useState<string[]>([]);
+  const [repositoryLimits, setRepositoryLimits] = useState<Record<string, number>>({});
+  const query = search.trim().toLowerCase();
+  const folded = query ? searchCollapsed : preferences.collapsed;
+  const collapsed = useMemo(() => new Set(folded), [folded]);
   const [now, setNow] = useState(Date.now);
   const [pathNode, setPathNode] = useState<ThreadNode | null>(null);
   const [path, setPath] = useState("");
@@ -141,10 +187,20 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const toggle = (key: string) => setPreferences(old => {
-    const next = new Set(old.collapsed); if (next.has(key)) next.delete(key); else next.add(key);
-    return { ...old, collapsed: [...next] };
-  });
+  const toggle = (key: string) => {
+    const flip = (keys: string[]) => keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key];
+    if (query) setSearchCollapsed(flip);
+    else setPreferences(old => ({ ...old, collapsed: flip(old.collapsed) }));
+  };
+  function updateSearch(value: string) {
+    setSearch(value);
+    setSearchCollapsed([]);
+    focusIndex.current = 0;
+    pendingFocus.current = null;
+    setFocusedKey(null);
+    if (scroll.current) scroll.current.scrollTop = 0;
+    setViewport(old => ({ ...old, top: 0 }));
+  }
   const repositories = [...new Map([
     ...Object.values(preferences.groupWith),
     ...Object.values(preferences.folderRepositories),
@@ -176,7 +232,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const rows: ListRow[] = [];
   const pinned = allThreads.filter(thread => thread.isPinned && !thread.isHidden && !thread.isArchived)
     .sort((a, b) => comparePins(a, b) || a.id.localeCompare(b.id));
-  if (pinned.length) {
+  if (!query && pinned.length) {
     rows.push({ kind: "heading", key: "pinned", label: "Pinned", depth: 0, count: pinned.length });
     if (!collapsed.has("pinned")) {
       const nodes = new Map<string, ThreadNode>();
@@ -189,8 +245,12 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       }
     }
   }
-  const projectIds = [...new Set([...groups.map(g => g.projectId), ...Object.values(preferences.customFolders).filter(f => f.projectId === enabledProject).map(f => f.projectId)])];
-  const trees = new Map(projectIds.map(id => [id, buildFolderTree(groups, available, preferences, id, links)]));
+  const displayedGroups = query ? allGroups : groups;
+  const projectIds = [...new Set([...displayedGroups.map(g => g.projectId), ...Object.values(preferences.customFolders).filter(f => f.projectId === enabledProject).map(f => f.projectId)])];
+  const trees = new Map(projectIds.map(id => {
+    const folders = buildFolderTree(displayedGroups, available, preferences, id, links);
+    return [id, query ? searchFolderTree(folders, query) : folders];
+  }));
   const retainedThreads = new Map<string, Set<string>>();
   const retainedFolders = new Set<string>();
   const openedThreads = new Map<string, Set<string>>();
@@ -198,7 +258,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   function retainThread(node: ThreadNode, included: Set<string>, opened: Set<string>): boolean {
     const t = node.thread;
     let keepOpened = !node.contextOnly && t.id === props.activeThreadId;
-    let retain = !node.contextOnly && (["starting", "active", "stopping"].includes(t.status) || t.isUnread || t.indicator !== "none" || keepOpened);
+    let retain = !node.contextOnly && (threadIsWorking(t) || t.isUnread || t.indicator !== "none" || keepOpened);
     for (const child of node.children) {
       if (retainThread(child, included, opened)) retain = true;
       if (opened.has(child.thread.id)) keepOpened = true;
@@ -229,15 +289,18 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       if (!collapsed.has(key)) appendSmart(node.children, view, depth + 1);
     }
   }
-  for (const view of enabledProject ? ["input", "recent"] as const : []) {
+  for (const view of enabledProject && !query ? ["input", "recent"] as const : []) {
+    if (view === "input" && smart.inputCount === 0) continue;
     rows.push({ kind: "heading", key: `smart:${view}`, label: view === "input" ? "Needs input" : "Recent", depth: 0,
       count: view === "input" ? smart.inputCount : smart.recent.length, smart: view });
     if (preferences.smartExpanded.includes(view)) appendSmart(smart[view], view, 1);
   }
   for (const projectId of projectIds) {
+    const folders = trees.get(projectId)!;
+    if (query && !folders.length) continue;
     const key = `project:${projectId}`;
     rows.push({ kind: "heading", key, label: projects.find(p => p.id === projectId)?.name ?? projectId, depth: 0,
-      count: groups.filter(g => g.projectId === projectId).reduce((n, g) => n + g.count, 0) });
+      count: query ? folders.reduce((n, folder) => n + folder.count, 0) : groups.filter(g => g.projectId === projectId).reduce((n, g) => n + g.count, 0) });
     function appendThreads(nodes: ThreadNode[], folder: FolderNode, headingKey: string, parentId: string | null, depth: number, retainedOnly = false, openedOnly = false) {
       for (const node of nodes) {
         if (openedOnly && !openedThreads.get(folder.id)?.has(node.thread.id)) continue;
@@ -256,11 +319,28 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       rows.push({ kind: "folder", key, node, depth });
       const retainOnly = retainedOnly || collapsed.has(key);
       for (const child of node.children) appendFolder(child, depth + 1, retainOnly, openedOnly);
-      if (node.group) appendThreads(orderedTree(node.group.roots, node.id, preferences), node, key, null, depth + 1, retainOnly, openedOnly);
+      if (!node.group) return;
+      const roots = orderedTree(node.group.roots, node.id, preferences);
+      if (query || !node.repository || retainOnly || openedOnly) {
+        appendThreads(roots, node, key, null, depth + 1, retainOnly, openedOnly);
+        return;
+      }
+      const limit = repositoryLimits[node.id] ?? REPOSITORY_PAGE_SIZE;
+      let ordinary = 0;
+      let firstHidden: ThreadNode | undefined;
+      const page = roots.filter(root => {
+        if (retainedThreads.get(node.id)?.has(root.thread.id) || hasPinnedThread(root)) return true;
+        if (++ordinary <= limit) return true;
+        firstHidden ??= root;
+        return false;
+      });
+      appendThreads(page, node, key, null, depth + 1);
+      if (firstHidden) rows.push({ kind: "more", key: `more:${node.id}`, folderId: node.id, label: folderDisplayLabel(node), depth: depth + 1,
+        nextThreadKey: `thread:${key}:${firstHidden.thread.id}` });
     }
-    for (const node of trees.get(projectId)!) appendFolder(node, 1, false, collapsed.has(key));
+    for (const node of folders) appendFolder(node, 1, false, collapsed.has(key));
   }
-  for (const project of projects.filter(project => project.id !== enabledProject)) {
+  for (const project of query ? [] : projects.filter(project => project.id !== enabledProject)) {
     const plain = allThreads.filter(thread => thread.projectId === project.id && (!thread.isHidden || thread.id === props.activeThreadId)).sort((a, b) => b.updatedAt - a.updatedAt);
     if (!plain.length) continue;
     const key = `project:${project.id}`;
@@ -272,13 +352,15 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   }
   let totalHeight = 0;
   const positionedRows = rows.map((row, index) => {
-    const height = row.kind === "thread" && row.compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
+    const location = row.kind === "thread" && !row.compact ? threadLocation(row, row.node.thread.projectId === enabledProject) : "";
+    const height = row.kind !== "thread" || location ? ROW_HEIGHT : row.compact ? COMPACT_ROW_HEIGHT : SINGLE_LINE_ROW_HEIGHT;
     const top = totalHeight; totalHeight += height;
     const showsChildren = (rows[index + 1]?.depth ?? -1) > row.depth;
-    return { row, top, height, showsChildren };
+    return { row, top, height, showsChildren, location };
   });
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const pendingFocus = useRef<string | null>(null);
+  const pageFocus = useRef<string | null>(null);
   const rowElements = useRef(new Map<string, HTMLDivElement>());
   const focusInTree = useRef(false);
   const focusIndex = useRef(0);
@@ -304,6 +386,11 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     element.scrollTop = top; setViewport(old => ({ ...old, top }));
   }
   useLayoutEffect(() => {
+    if (pageFocus.current) {
+      const next = rows.findIndex(row => row.key === pageFocus.current);
+      pageFocus.current = null;
+      if (next >= 0) { focusRow(next); return; }
+    }
     const key = pendingFocus.current ?? (focusInTree.current && focusedKey !== focusKey ? focusKey : null);
     if (!key) return;
     const active = document.activeElement;
@@ -316,7 +403,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     const key = event.target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
     const index = rows.findIndex(row => row.key === key); const row = rows[index];
     if (!row) return;
-    const expandable = row.kind !== "thread" || row.node.children.length > 0;
+    const expandable = row.kind === "heading" || row.kind === "folder" || (row.kind === "thread" && row.node.children.length > 0);
     switch (event.key) {
       case "ArrowDown": focusRow(Math.min(rows.length - 1, index + 1)); break;
       case "ArrowUp": focusRow(Math.max(0, index - 1)); break;
@@ -464,9 +551,14 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     setDestination(exists ? current : "");
     setMoveDialog(dialog);
   }
+  function folderDisplayLabel(node: FolderNode) {
+    const isRoot = projectRoot?.projectId === node.projectId &&
+      node.repository?.hostId === projectRoot.hostId && node.repository.path === projectRoot.path;
+    return isRoot ? "Project root" : node.label;
+  }
   function renderFolder(row: Extract<ListRow, { kind: "folder" }>, expanded: boolean) {
     const node = row.node;
-    return <FolderRow id={node.id} label={node.label} path={node.repository?.path} count={node.count} depth={row.depth} custom={node.custom} nested={node.parentId !== null}
+    return <FolderRow id={node.id} label={folderDisplayLabel(node)} path={node.repository?.path} count={node.count} depth={row.depth} custom={node.custom} nested={node.parentId !== null}
       expanded={expanded} collapsed={collapsed.has(row.key)} tabIndex={row.key === focusKey ? 0 : -1} move={() => openMove({ kind: "folder", node })} toggle={() => toggle(row.key)} pinned={preferences.folderPins.includes(node.id)} drag={folderDrag(node)}
       togglePin={() => setPreferences(old => ({ ...old, folderPins: old.folderPins.includes(node.id) ? old.folderPins.filter(key => key !== node.id) : [...old.folderPins, node.id] }))}
       sort={preferences.folderSort[node.id] ?? "updated"} setSort={mode => setPreferences(old => ({ ...old, folderSort: { ...old.folderSort, [node.id]: mode } }))}
@@ -495,13 +587,26 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const noMatches = enabledProject && status === "ready" && state && !selectedCount;
   const projectLabel = projects.find(project => project.id === enabledProject)?.name ?? "this Project";
   return <div className="wt-sidebar">
-    {enabledProject ? <div className="wt-toolbar"><label className="wt-filter-label" title={`Filter threads in ${projectLabel}; Pinned stays visible`}>Updated
-      <select aria-label="Activity period" value={period} onChange={event => { const period = event.target.value as Period; setPreferences(old => ({ ...old, period })); if (scroll.current) scroll.current.scrollTop = 0; setViewport(v => ({ ...v, top: 0 })); }}>
+    {enabledProject ? <div className="wt-toolbar">
+      <label className="wt-search"><Icon name="Search" className="size-3.5 shrink-0" aria-hidden />
+        <input type="search" aria-label="Search threads and repositories" placeholder="Search" value={search}
+          onChange={event => updateSearch(event.target.value)} onKeyDown={event => {
+            if (event.key === "Escape" && search) { event.preventDefault(); event.stopPropagation(); updateSearch(""); }
+          }} />
+      </label>
+      <select className="wt-period" aria-label="Activity period" title={`Updated in ${projectLabel}`} value={period}
+        onChange={event => { const period = event.target.value as Period; setPreferences(old => ({ ...old, period })); if (scroll.current) scroll.current.scrollTop = 0; setViewport(v => ({ ...v, top: 0 })); }}>
         {periods.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-      </select></label>
-      <button className="wt-icon-button" aria-label="New folder" title="New folder"
-        onClick={() => openFolderDialog(enabledProject, null)}><Icon name="Folder" className="size-4" /></button>
-      <button className="wt-icon-button" onClick={() => refresh(true)} disabled={loading || !connected} aria-label="Refresh repositories" title="Refresh repositories"><span className={loading ? "wt-refreshing" : undefined} aria-hidden>↻</span></button>
+      </select>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><button className="wt-icon-button" aria-label="Sidebar actions" title="Sidebar actions">
+          <Icon name="MoreHorizontal" className="size-4" aria-hidden />
+        </button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => openFolderDialog(enabledProject, null)}>New folder</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => refresh(true)} disabled={loading || !connected}>Refresh repositories</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div> : null}
     {canUndo ? <div className="wt-layout-notice" role="status">Layout changed<button onClick={undo} aria-label="Undo layout change">Undo</button></div> : null}
     {loading ? <div className="wt-load-status" role="status">Refreshing repositories…</div> : null}
@@ -515,28 +620,36 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       }}>Edit path…</button> : null}
       <button onClick={() => setAssignmentError(null)}>Dismiss</button>
     </div> : null}
-    {noMatches ? <div className="wt-empty" role="status">{period === "all" ? `No threads in ${projectLabel} yet.` : "No threads updated in this period."}
+    {!query && noMatches ? <div className="wt-empty" role="status">{period === "all" ? `No threads in ${projectLabel} yet.` : "No threads updated in this period."}
       {period !== "all" ? <button onClick={() => { setPreferences(old => ({ ...old, period: "all" })); if (scroll.current) scroll.current.scrollTop = 0; setViewport(old => ({ ...old, top: 0 })); }}>Show all</button> : null}
     </div> : null}
     <div ref={scroll} className="wt-scroll" onScroll={event => { const top = event.currentTarget.scrollTop; setViewport(v => ({ ...v, top })); }}>
       {status === "loading" ? <p className="wt-empty" role="status">Loading threads…</p>
         : status === "error" ? <p className="wt-empty" role="alert">Could not load threads.</p>
-        : !rows.length ? <p className="wt-empty" role="status">No threads updated in this period.</p>
+        : !rows.length ? <p className="wt-empty" role="status">{query ? "No matching threads." : "No threads updated in this period."}</p>
         : <div role="tree" aria-label="Threads by repository" onKeyDown={treeKeyDown}
           onFocus={event => { const key = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]")?.dataset.rowKey; if (key) { focusInTree.current = true; focusIndex.current = rows.findIndex(row => row.key === key); setFocusedKey(key); } }}
           onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) focusInTree.current = false; }} style={{ height: totalHeight, position: "relative" }}>
-          {renderedRows.map(({ row, top, height, shortcutTarget, showsChildren }) => {
+          {renderedRows.map(({ row, top, height, shortcutTarget, showsChildren, location }) => {
             const revealed = row.kind === "heading" && row.smart ? preferences.smartExpanded.includes(row.smart) : !collapsed.has(row.key) || showsChildren;
+            const projectHeading = row.key === `project:${enabledProject}`;
             return <div key={row.key} data-row-key={row.key} ref={element => { if (element) rowElements.current.set(row.key, element); else rowElements.current.delete(row.key); }} className="wt-positioned" data-wt-pinned={row.kind === "thread" && row.pinned ? "" : undefined} data-wt-smart-view={row.kind === "thread" && row.smart ? row.folder.slice(6) : undefined} style={{ top, height }}>
-            {row.kind === "heading" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`${rowExpanded(row) ? "Collapse" : "Expand"} ${row.label}`} className={`wt-heading wt-depth-${row.depth}`} style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
+            {row.kind === "heading" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`${rowExpanded(row) ? "Collapse" : "Expand"} ${row.label}`} className={`wt-heading wt-depth-${row.depth}${projectHeading ? " wt-project-heading" : ""}`} style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
               aria-expanded={revealed} title={!rowExpanded(row) && showsChildren ? "Expand all threads. Active or opened threads remain visible while collapsed." : row.subtitle}
               onClick={() => toggleRow(row)}>
               <Icon name={rowExpanded(row) ? "ChevronDown" : "ChevronRight"} className="size-3.5 shrink-0" />
               {row.depth === 1 ? <Icon name="Folder" className="size-4 shrink-0" /> : null}
-              <span className="wt-heading-label">{row.label}</span><span className="wt-count">{row.count}</span>
+              <span className="wt-heading-label">{row.label}</span>{projectHeading ? null : <span className="wt-count">{row.count}</span>}
             </button> : row.kind === "folder" ? renderFolder(row, revealed)
-              : <ThreadRow tabIndex={row.key === focusKey ? 0 : -1} onMove={node => openMove({ kind: "thread", node })} node={row.node} depth={row.depth} groupRepositoryId={row.groupRepositoryId} groupRepositoryLabel={row.groupRepositoryLabel} shortcutTarget={shortcutTarget}
-                enhanced={row.node.thread.projectId === enabledProject} drag={row.node.thread.projectId === enabledProject && !row.pinned ? threadDrag(row) : {}} restore={row.node.thread.projectId === enabledProject && preferences.threadFolders[row.node.thread.id] ? () => locateThread(row.node.thread.id) : undefined} summary={row.summary}
+              : row.kind === "more" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`Show more threads in ${row.label}`}
+                className="wt-heading wt-show-more" style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
+                onClick={() => {
+                  pageFocus.current = row.nextThreadKey;
+                  setRepositoryLimits(old => ({ ...old, [row.folderId]: (old[row.folderId] ?? REPOSITORY_PAGE_SIZE) + REPOSITORY_PAGE_SIZE }));
+                }}>Show more</button>
+              : <ThreadRow tabIndex={row.key === focusKey ? 0 : -1} onMove={node => openMove({ kind: "thread", node })} node={row.node} depth={row.depth} location={location} shortcutTarget={shortcutTarget}
+                enhanced={row.node.thread.projectId === enabledProject} drag={row.node.thread.projectId === enabledProject && !row.pinned ? threadDrag(row) : {}} restore={row.node.thread.projectId === enabledProject && preferences.threadFolders[row.node.thread.id] ? () => locateThread(row.node.thread.id) : undefined}
+                descendantWork={(smart.summaries.get(row.node.thread.id)?.running ?? 0) > 0}
                 compact={row.compact} expanded={revealed} branchCollapsed={collapsed.has(row.key)} toggle={() => toggle(row.key)} active={!row.compact && props.activeThreadId === row.node.thread.id}
                 onNavigate={props.onNavigate} repositories={repositories} onAssign={assign}
                 onPath={node => { setPathNode(node); setPath(node.repository?.path ?? node.thread.environment?.path ?? ""); setAssignmentError(null); }} />}

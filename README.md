@@ -9,7 +9,7 @@ Thread House turns a busy sidebar into a place you can navigate. Group threads b
 Requires BB 0.46.0 or later and Plugin SDK 0.6.37 compatibility.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.0
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.1
 ```
 
 Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
@@ -24,7 +24,7 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - Worktrees that share a Git common directory use the same automatic repository folder. The folder label comes from the shared Git directory; assignments resolve to the actual checkout path.
 - Children using the same environment inherit their parent's repository assignment.
 - A parent with children in other folders appears there as a compact, muted link without metadata or selected highlighting. Its own folder keeps the full row. Each copy can be expanded independently.
-- Thread subtitles show branch and checkout context without machine names. A fork icon with the **Git worktree** tooltip marks environments explicitly reported as worktrees by BB; plain checkouts and unknown environments have no worktree icon.
+- Thread subtitles show the branch reported by that thread's BB environment when it differs from `main` and `master`. Checkout context stays visible where useful. A **Git worktree** icon marks environments BB reports as worktrees.
 - Clones with the same Git origin can share a folder while retaining their individual checkout labels. Folder actions can separate them again.
 - Create, nest, rename, pin, sort, and reorder virtual folders. Drag threads between folders and reorder siblings, or use **Move to…** in the thread or folder actions menu. Folder destinations exclude the folder itself and its descendants.
 - Navigate rows with **Arrow Up/Down**, **Home/End**, and **Arrow Left/Right** to collapse, expand, or reach a parent. Navigation scrolls virtualized rows into view without opening a thread. **Enter** opens a focused thread; **Tab** reaches its actions.
@@ -36,6 +36,11 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - An opened internal helper thread also appears while selected; other hidden helper threads stay hidden.
 - **Pinned** at the top shows visible, unarchived pinned threads from every Project in BB's pin order. **Updated** does not hide these entries. Use the normal BB thread actions to pin or unpin; repository and virtual-folder entries remain in place.
 - Filter the selected Project by **Updated**: **Last 24 hours**, **Last 3 days**, **Last 7 days**, or **All**. Other Projects are not affected by this filter. When the selected Project has no matches, **Show all** clears the time filter.
+- **Search threads and repositories** searches titles and repository names across the selected Project, including threads outside **Updated**. Matching threads retain their repository and parent path. Clear the field or press **Escape** to return to the previous filters and collapsed folders.
+- **Sidebar actions** contains **New folder** and **Refresh repositories** beside search and the activity period. Thread actions surface on hover and focus, and stay visible on touch.
+- **Project root** identifies a repository whose path and host match the Project's default checkout. Other repository folders keep their names and counts.
+- Expanded repository folders start with ten quiet thread families. **Show more** reveals ten more in that folder. Open, pinned, active, and unread threads keep their parent paths visible beyond that limit.
+- **Needs input** appears when at least one visible, unarchived thread is waiting. A thread can show unread activity alongside a work indicator, including when work is running in a child.
 - Open **Actions → Repository → Choose path…** when a thread starts in a parent directory and edits a nested repository.
 
 Virtual folder layout is stored separately for each enabled Project in the browser. Windows sharing that storage pick up each other's changes. A saved field that cannot be read falls back to its default without discarding the rest of the layout. Repository assignments are stored in the thread's plugin metadata; neither changes Git files or the index.

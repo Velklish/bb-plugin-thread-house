@@ -1,4 +1,4 @@
-import { groupedRepository, type Repository, type RepositoryGroup } from "./model";
+import { groupedRepository, type Repository, type RepositoryGroup, type ThreadNode } from "./model";
 import { folderKey, folderScope, moveOrder, rank, type Preferences } from "./preferences";
 
 export interface FolderNode {
@@ -70,6 +70,28 @@ export function buildFolderTree(groups: readonly RepositoryGroup[], available: r
 
 export function flattenFolders(roots: readonly FolderNode[]): FolderNode[] {
   return roots.flatMap(node => [node, ...flattenFolders(node.children)]);
+}
+
+export function searchFolderTree(folders: readonly FolderNode[], query: string): FolderNode[] {
+  return folders.flatMap(folder => {
+    const children = searchFolderTree(folder.children, query);
+    let count = 0;
+    const repositoryMatches = folder.repository?.label.toLowerCase().includes(query);
+    function searchThreads(nodes: readonly ThreadNode[]): ThreadNode[] {
+      return nodes.flatMap(node => {
+        const children = searchThreads(node.children);
+        const { thread } = node;
+        const matches = !node.contextOnly && !thread.isHidden && !thread.isArchived &&
+          (repositoryMatches || thread.displayTitle.toLowerCase().includes(query) || node.repository?.label.toLowerCase().includes(query));
+        if (matches) count++;
+        return matches || children.length ? [{ ...node, children }] : [];
+      });
+    }
+    const roots = searchThreads(folder.group?.roots ?? []);
+    const group = folder.group && { ...folder.group, roots, count };
+    count += children.reduce((total, child) => total + child.count, 0);
+    return count ? [{ ...folder, group, count, children }] : [];
+  });
 }
 
 export function moveFolder(preferences: Preferences, roots: readonly FolderNode[], id: string, targetId: string, position: DropPosition): Preferences | null {
