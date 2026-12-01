@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-thread-house",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "engines": {
     "bb": ">=0.46",
@@ -22,10 +22,10 @@
     "build": "bb plugin build && node scripts/portable-maps.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-slot": "^1.5.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@radix-ui/react-slot": "^1.5.0",
     "@get-bb/plugin-sdk": "0.6.157",
     "@pierre/diffs": "~1.2.12",
     "@radix-ui/react-alert-dialog": "^1.2.1",

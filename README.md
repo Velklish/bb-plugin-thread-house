@@ -9,7 +9,7 @@ Thread House turns a busy sidebar into a place you can navigate. Group threads b
 Requires BB 0.46.0 or later and Plugin SDK 0.6.37 compatibility.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.1
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.2
 ```
 
 Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
@@ -73,7 +73,7 @@ npm run build
 bb plugin install path:/absolute/path/to/bb-plugin-thread-house
 ```
 
-Release commits include the generated `dist/` artifacts, so a Git install does not need development dependencies. Build with the supported BB/SDK versions before tagging a release.
+Release commits include the generated `dist/` artifacts. BB also builds from source during Git installation with production dependencies. Build with the supported BB/SDK versions before tagging a release.
 
 ### Architecture
 

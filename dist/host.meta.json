@@ -3,10 +3,10 @@
   "sdkVersion": "0.6.157",
   "artifactFormatVersion": 1,
   "pluginId": "thread-house",
-  "pluginVersion": "0.1.1",
+  "pluginVersion": "0.1.2",
   "builtWith": {
     "bbVersion": "0.50.1",
     "pluginSdkVersion": "0.6.157"
   },
-  "artifactDigest": "ca4e76fb22aa6de114b12b7c1df8a6e070f1bef1e7272ed6cae146398a5d2c98"
+  "artifactDigest": "ebaae3d5c7b5f6e9c9808c6b3d69539dee9348b872334bb5107e827885ba87b4"
 }
