@@ -9,7 +9,7 @@ Thread House turns a busy sidebar into a place you can navigate. Group threads b
 Requires BB 0.46.0 or later and Plugin SDK 0.6.37 compatibility.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.2
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.3
 ```
 
 Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
@@ -31,7 +31,7 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - **Undo** restores the last layout change in this window, including moves, folder removal, sorting, and grouping. It preserves the current **Updated** filter and collapse state. A layout received from another window clears Undo so it cannot overwrite that window's work.
 - Reordering siblings switches their folder to **Manual** sorting. Threads and folders that appear after a manual order was saved are shown above it, newest first. Choose another **Sort by** mode or **Reset folder order** to return to automatic ordering.
 - A thread without its own location follows its nearest moved ancestor, so agents started later stay in their parent's folder. Drag one elsewhere to place it separately; **Automatic folder** returns it to its parent's folder. Moving or restoring a parent preserves children placed in other folders. Older duplicated placements that merely followed the parent are removed when that parent moves.
-- Collapsed repository and virtual folders keep busy threads and threads with unread activity or a host-reported BB status indicator visible. Their parent threads and nested folder paths remain visible for context; quiet branches stay hidden. The disclosure arrow and its accessible action name follow the saved collapse state: a collapsed folder shows **Expand** even while active rows remain visible. Its tooltip explains that exception. Collapsing a folder does not expand a session that was already collapsed. Rows disappear when work and attention clear, while the folder stays collapsed. **Updated** still applies.
+- Collapsing a folder also collapses its nested folders. Reopening the parent leaves those folders collapsed. Busy threads and threads with unread activity or a host-reported BB status indicator remain visible with their parent paths; quiet branches stay hidden. The folder still reports itself as collapsed and describes why some threads remain visible. Expanding a visible nested folder also opens its path. Collapsing a folder does not expand a session that was already collapsed. Retained rows disappear when work and attention clear, while the folder stays collapsed. **Updated** still applies.
 - The currently opened thread and its parent path remain in the tree even when idle, outside **Updated**, or beneath collapsed folders, parent threads, or a Project. Switching threads moves this exception to the newly opened thread without changing saved collapse preferences.
 - An opened internal helper thread also appears while selected; other hidden helper threads stay hidden.
 - **Pinned** at the top shows visible, unarchived pinned threads from every Project in BB's pin order. **Updated** does not hide these entries. Use the normal BB thread actions to pin or unpin; repository and virtual-folder entries remain in place.
@@ -41,6 +41,7 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - **Project root** identifies a repository whose path and host match the Project's default checkout. Other repository folders keep their names and counts.
 - Expanded repository folders start with ten quiet thread families. **Show more** reveals ten more in that folder. Open, pinned, active, and unread threads keep their parent paths visible beyond that limit.
 - **Needs input** appears when at least one visible, unarchived thread is waiting. A thread can show unread activity alongside a work indicator, including when work is running in a child.
+- **Recent** is hidden when it has no entries. Empty folders have no disclosure arrow, but you can still focus, drag, and manage them.
 - Open **Actions → Repository → Choose path…** when a thread starts in a parent directory and edits a nested repository.
 
 Virtual folder layout is stored separately for each enabled Project in the browser. Windows sharing that storage pick up each other's changes. A saved field that cannot be read falls back to its default without discarding the rest of the layout. Repository assignments are stored in the thread's plugin metadata; neither changes Git files or the index.

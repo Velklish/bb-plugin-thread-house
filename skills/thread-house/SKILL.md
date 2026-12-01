@@ -11,7 +11,7 @@ Use `bb thread-house clear` to remove the assignment and restore automatic disco
 
 The plugin must be enabled for this thread's Project in Settings → Installed plugins → Thread House → Enabled Project. Commands reject other Projects.
 
-Collapsed repository and virtual folders retain busy threads and threads with unread activity or a host-reported BB status indicator, together with their parent threads and nested folder paths. Quiet branches stay hidden. The disclosure arrow points down while any retained row is visible and points right when the collapsed folder shows nothing. A collapsed parent thread keeps its children hidden; collapsing the surrounding folder does not expand that thread. When work and attention clear, the rows disappear without reopening the folder. The **Updated** filter still applies.
+Collapsing a folder also collapses its nested folders. Reopening the parent leaves those folders collapsed. Busy threads and threads with unread activity or a host-reported BB status indicator remain visible with their parent paths. Quiet branches stay hidden. The disclosure arrow points right on a collapsed folder even when retained rows are visible. Expanding a visible nested folder also expands its path. A collapsed parent thread keeps its children hidden unless a child is currently opened. When work and attention clear, retained rows disappear without reopening the folder. The **Updated** filter still applies.
 
 The currently opened thread and its parent path remain in the tree even when idle, outside **Updated**, or beneath collapsed folders, parent threads, or a Project. Navigating to another thread moves this exception without changing saved collapse preferences.
 
@@ -28,6 +28,6 @@ Reordering sibling threads switches their folder to **Manual** sorting; threads 
 
 Use **Move to…** in thread or folder actions to organize without dragging. Children follow a moved parent unless they have a separate placement; **Automatic folder** preserves those independently placed children. **Undo** restores the last layout change in this window, without changing Updated or collapse preferences. Receiving a layout from another window clears Undo.
 
-Use Arrow Up/Down and Home/End to navigate the virtual tree, Arrow Left/Right to collapse, expand, or reach a parent, Enter to open a thread, and Tab to reach its actions. A collapsed folder's arrow offers **Expand** even if active or opened threads remain visible. **Show all** clears an Updated filter with no matches in the enabled Project.
+Use Arrow Up/Down and Home/End to navigate the virtual tree, Arrow Left/Right to collapse, expand, or reach a parent, Enter to open a thread, and Tab to reach its actions. A folder still reports itself as collapsed when it shows only retained threads. Its disclosure control explains why those rows are visible. Empty folders have no disclosure control but keep their actions. **Recent** is hidden when it has no entries. **Show all** clears an Updated filter with no matches in the enabled Project.
 
 **Assign** always checks the path freshly, including after git init. Repository refreshes are coalesced during a load; the toolbar reports progress. Assignment errors offer **Edit path…** or **Dismiss**, while discovery errors offer **Retry**. A Git probe timeout is retried as a transient failure.

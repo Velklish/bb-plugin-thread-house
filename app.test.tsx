@@ -234,7 +234,7 @@ it.each(["folder", "parent", "project"])("keeps the opened old idle session visi
   expect(slot.getByText("opened").closest("a")!.getAttribute("aria-current")).toBe("page");
   expect(slot.getByText("parent")).toBeTruthy();
   expect(slot.getByText("parent").closest(".wt-row")!.getAttribute("aria-expanded")).toBe("true");
-  if (collapsedKind === "folder") expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("true");
+  if (collapsedKind === "folder") expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("false");
   if (collapsedKind === "project") expect(slot.getByText("workspace").closest("button")!.getAttribute("aria-expanded")).toBe("true");
   expect(slot.queryByText("quiet-child")).toBeNull();
   expect(preferences().collapsed).toEqual(collapsed);
@@ -282,7 +282,7 @@ it("keeps busy threads and BB attention indicators in a collapsed repository fol
   const ordered = [...slot.container.querySelectorAll("[data-wt-thread-id]")].map(row => row.getAttribute("data-wt-thread-id")).filter(id => id !== "idle");
   fireEvent.click(slot.getByText("sample-app").closest("button")!);
   const folder = slot.getByText("sample-app").closest(".wt-folder")!;
-  expect(folder.getAttribute("aria-expanded")).toBe("true");
+  expect(folder.getAttribute("aria-expanded")).toBe("false");
   expect([...slot.container.querySelectorAll("[data-wt-thread-id]")].map(row => row.getAttribute("data-wt-thread-id"))).toEqual(ordered);
   for (const t of retained.filter(t => t.indicator !== "none")) {
     expect(slot.getByText(t.id).closest(".wt-row")!.querySelector("[data-thread-status-glyph]")?.getAttribute("data-thread-status-glyph")).toBe(t.indicator);
@@ -301,7 +301,7 @@ it("does not reopen a collapsed session when its folder peeks at busy work", asy
   const rows = [...slot.container.querySelectorAll("[data-wt-thread-id]")];
   expect(rows.map(row => row.getAttribute("data-wt-thread-id"))).toEqual(["parent"]);
   expect(rows.map(row => row.getAttribute("aria-expanded"))).toEqual(["false"]);
-  expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("true");
+  expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("false");
   expect(slot.queryByText("quiet-child")).toBeNull(); expect(slot.queryByText("quiet-root")).toBeNull();
   expect(preferences().collapsed).toEqual([`thread:${key}:parent`, key]);
 });
@@ -313,11 +313,87 @@ it("retains nested folder paths with attention and hides quiet branches under a 
     threadFolders: { quiet: "custom:quiet" },
   }));
   const slot = await mount(undefined, [thread("notice", { indicator: "unread-success", isUnread: true }), thread("idle"), thread("quiet")]);
-  expect(slot.getByText("Work").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("true");
-  expect(slot.getByText("Libraries").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("true");
+  expect(slot.getByText("Work").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("false");
+  expect(slot.getByText("Libraries").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("false");
   expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-level")).toBe("4");
   expect(slot.getByText("notice").closest(".wt-row")!.getAttribute("aria-level")).toBe("5");
   expect(slot.queryByText("Quiet")).toBeNull(); expect(slot.queryByText("quiet")).toBeNull(); expect(slot.queryByText("idle")).toBeNull();
+});
+it.each(["click", "keyboard"])("collapses nested folders and opens their path with %s", async method => {
+  const repoFolder = JSON.stringify(["workspace", repository.id]);
+  const repoKey = `repository:workspace:${repository.id}`;
+  localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [],
+    customFolders: { "custom:outer": { projectId: "workspace", label: "Work" }, "custom:inner": { projectId: "workspace", label: "Libraries" }, "custom:sibling": { projectId: "workspace", label: "Sibling" } },
+    folderParents: { "custom:inner": "custom:outer", [repoFolder]: "custom:inner", "custom:sibling": "custom:outer" },
+  }));
+  const slot = await mount(undefined, [thread("busy", { status: "active" }), thread("quiet")]);
+  const toggle = (name: string, key: string) => {
+    const button = slot.getByRole("button", { name });
+    if (method === "keyboard") fireEvent.keyDown(button, { key });
+    else fireEvent.click(button);
+  };
+
+  toggle("Collapse Work", "ArrowLeft");
+  expect(preferences().collapsed).toEqual(expect.arrayContaining(["folder:custom:outer", "folder:custom:inner", repoKey, "folder:custom:sibling"]));
+  expect(slot.getByText("busy")).toBeTruthy();
+  expect(slot.queryByText("quiet")).toBeNull();
+  expect(slot.queryByText("Sibling")).toBeNull();
+  expect(slot.getByRole("button", { name: "Expand sample-app" }).querySelector('[data-icon="ChevronRight"]')).toBeTruthy();
+
+  toggle("Expand Work", "ArrowRight");
+  expect(slot.getByRole("button", { name: "Expand Libraries" })).toBeTruthy();
+  expect(slot.queryByText("quiet")).toBeNull();
+  toggle("Collapse Work", "ArrowLeft");
+  toggle("Expand sample-app", "ArrowRight");
+  expect(slot.getByText("quiet")).toBeTruthy();
+  expect(preferences().collapsed).toEqual(["folder:custom:sibling"]);
+});
+
+it("opens a nested folder already restricted by a previously collapsed ancestor", async () => {
+  localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [], collapsed: ["folder:custom:outer"],
+    customFolders: { "custom:outer": { projectId: "workspace", label: "Work" } },
+    folderParents: { [JSON.stringify(["workspace", repository.id])]: "custom:outer" },
+  }));
+  const slot = await mount(undefined, [thread("busy", { status: "active" }), thread("quiet")]);
+  expect(slot.queryByText("quiet")).toBeNull();
+  fireEvent.click(slot.getByRole("button", { name: "Expand sample-app" }));
+  expect(slot.getByText("quiet")).toBeTruthy();
+  expect(preferences().collapsed).toEqual([]);
+});
+it("opens the project when expanding a folder on the opened thread's path", async () => {
+  localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [], collapsed: ["project:workspace"] }));
+  const slot = await mount(undefined, [thread("opened"), thread("quiet")], {}, "opened");
+  expect(slot.getByText("opened")).toBeTruthy();
+  expect(slot.queryByText("quiet")).toBeNull();
+  fireEvent.keyDown(slot.getByRole("button", { name: "Expand sample-app" }), { key: "ArrowRight" });
+  expect(slot.getByText("quiet")).toBeTruthy();
+  expect(preferences().collapsed).toEqual([]);
+});
+
+it("folds folders outside Updated without carrying search folds into the saved layout", async () => {
+  const repoKey = `repository:workspace:${repository.id}`;
+  localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [], period: "all",
+    customFolders: { "custom:outer": { projectId: "workspace", label: "Work" } },
+    folderParents: { [JSON.stringify(["workspace", repository.id])]: "custom:outer" },
+    threadFolders: { current: "custom:outer" },
+  }));
+  const slot = await mount(undefined, [thread("old-thread", { updatedAt: Date.now() - 10 * DAY }), thread("current", { updatedAt: Date.now() })], {}, "none");
+  fireEvent.change(slot.getByLabelText("Activity period"), { target: { value: "1" } });
+  expect(slot.queryByText("sample-app", { selector: ".wt-heading-label" })).toBeNull();
+  fireEvent.click(slot.getByRole("button", { name: "Collapse Work" }));
+  fireEvent.click(slot.getByRole("button", { name: "Expand Work" }));
+  expect(preferences().collapsed).toEqual([repoKey]);
+
+  const search = slot.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "old-thread" } });
+  expect(slot.getByText("old-thread")).toBeTruthy();
+  fireEvent.click(slot.getByRole("button", { name: "Collapse Work" }));
+  expect(slot.queryByText("old-thread")).toBeNull();
+  expect(preferences().collapsed).toEqual([repoKey]);
+  fireEvent.change(search, { target: { value: "" } });
+  fireEvent.change(slot.getByLabelText("Activity period"), { target: { value: "all" } });
+  expect(slot.getByRole("button", { name: "Expand sample-app" })).toBeTruthy();
+  expect(slot.queryByText("old-thread")).toBeNull();
 });
 it("updates retained rows without reopening a collapsed folder and hides them after work and attention clear", async () => {
   localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [] }));
@@ -328,7 +404,7 @@ it("updates retained rows without reopening a collapsed folder and hides them af
   threads[0] = thread("changing", { status: "active", indicator: "runtime" });
   await slot.behavior.emitRealtime("changed", {});
   expect(slot.getByText("changing")).toBeTruthy();
-  expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("true");
+  expect(slot.getByText("sample-app").closest(".wt-folder")!.getAttribute("aria-expanded")).toBe("false");
   threads[0] = thread("changing", { indicator: "unread-success", isUnread: true });
   await slot.behavior.emitRealtime("changed", {});
   expect(slot.getByText("changing")).toBeTruthy();
@@ -943,15 +1019,39 @@ it("moves folders from their menu and excludes descendants from destinations", a
   expect(slot.queryByRole("option", { name: "Parent folder / Child folder" })).toBeNull();
   expect(slot.queryByRole("option", { name: "Parent folder" })).toBeNull();
 });
-it("announces Expand when a collapsed folder still reveals active threads", async () => {
+it("keeps empty folders navigable without disclosure and hides empty Recent", async () => {
+  const slot = await mount(undefined, [thread("old-task", { updatedAt: Date.now() - 10 * DAY })], {}, "none");
+  const folder = await createFolder(slot, "Empty folder");
+  const label = folder.querySelector<HTMLElement>("[data-wt-primary]")!;
+  expect(folder.hasAttribute("aria-expanded")).toBe(false);
+  expect(folder.querySelector('[data-icon^="Chevron"]')).toBeNull();
+  expect(label.tagName).not.toBe("BUTTON");
+  expect(label.draggable).toBe(true);
+  act(() => label.focus());
+  fireEvent.keyDown(label, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(label);
+  expect(preferences().collapsed).toEqual([]);
+  expect(slot.getByRole("button", { name: "Folder actions for Empty folder" })).toBeTruthy();
+
+  expect(slot.getByText("Recent")).toBeTruthy();
+  fireEvent.change(slot.getByLabelText("Activity period"), { target: { value: "1" } });
+  expect(slot.queryByText("Recent")).toBeNull();
+  expect(slot.getByText("Empty folder")).toBeTruthy();
+});
+
+it("announces a collapsed folder and describes retained threads without marking it expanded", async () => {
   const slot = await mount(undefined, [thread("busy", { status: "active" }), thread("quiet")], {}, "none");
   fireEvent.click(slot.getByRole("button", { name: "Collapse sample-app" }));
-  const expand = slot.getByRole("button", { name: "Expand sample-app" });
+  const description = "Busy or opened threads and threads with status updates can remain visible while this folder is collapsed.";
+  const expand = slot.getByRole("button", { name: "Expand sample-app", description });
+  expect(slot.getByRole("treeitem", { expanded: false, description })).toBe(expand.closest(".wt-folder"));
   expect(expand.querySelector('[data-icon="ChevronRight"]')).toBeTruthy();
   expect(expand.getAttribute("title")).toContain("remain visible");
   expect(slot.getByText("busy")).toBeTruthy(); expect(slot.queryByText("quiet")).toBeNull();
   fireEvent.keyDown(expand, { key: "ArrowRight" });
   expect(slot.getByText("quiet")).toBeTruthy();
+  expect(slot.getByRole("button", { name: "Collapse sample-app" }).closest(".wt-folder")?.getAttribute("aria-expanded")).toBe("true");
+  expect(slot.queryByRole("treeitem", { description })).toBeNull();
 });
 
 it("does not steal focus from the composer when a formerly focused row moves", async () => {

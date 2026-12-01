@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import { useId, type HTMLAttributes } from "react";
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
 import * as Dropdown from "./components/ui/dropdown-menu";
 import * as Context from "./components/ui/context-menu";
@@ -8,7 +8,7 @@ import { sortModes, type SortMode } from "./preferences";
 
 export type RowDrag = Pick<HTMLAttributes<HTMLElement>, "onDragStart" | "onDragOver" | "onDragLeave" | "onDrop" | "onDragEnd">;
 interface FolderProps {
-  id: string; label: string; path?: string; depth: number; count: number; expanded: boolean; pinned: boolean;
+  id: string; label: string; path?: string; depth: number; count: number; expandable: boolean; showsChildren: boolean; pinned: boolean;
   custom: boolean; nested: boolean; sort: SortMode; candidates: Repository[]; grouped: boolean; drag: RowDrag;
   collapsed: boolean; tabIndex: number; move(): void;
   toggle(): void; togglePin(): void; setSort(mode: SortMode): void;
@@ -60,18 +60,28 @@ function FolderActions({ context = false, ...props }: FolderProps & { context?: 
   </>;
 }
 export function FolderRow(props: FolderProps) {
+  const descriptionId = useId();
+  const retainedHint = props.collapsed && props.showsChildren
+    ? "Busy or opened threads and threads with status updates can remain visible while this folder is collapsed." : undefined;
+  const describedBy = retainedHint ? descriptionId : undefined;
+  const Heading = props.expandable ? "button" : "div";
   return <Context.ContextMenu><Context.ContextMenuTrigger asChild>
-    <div className="wt-row wt-folder" data-wt-folder-id={props.id} role="treeitem" aria-level={props.depth + 1} aria-expanded={props.expanded}
+    <div className="wt-row wt-folder" data-wt-folder-id={props.id} role="treeitem" aria-level={props.depth + 1}
+      aria-expanded={props.expandable ? !props.collapsed : undefined} aria-describedby={describedBy}
       onDragOver={props.drag.onDragOver} onDragLeave={props.drag.onDragLeave} onDrop={props.drag.onDrop}
       style={{ paddingLeft: 8 + props.depth * 12 }}>
-      <button data-wt-primary tabIndex={props.tabIndex} className="wt-heading" aria-label={`${props.collapsed ? "Expand" : "Collapse"} ${props.label}`} title={props.collapsed && props.expanded ? "Expand all threads. Active or opened threads remain visible while collapsed." : props.path} onClick={props.toggle} draggable
+      <Heading data-wt-primary tabIndex={props.tabIndex} className="wt-heading"
+        aria-label={props.expandable ? `${props.collapsed ? "Expand" : "Collapse"} ${props.label}` : undefined}
+        aria-describedby={describedBy} title={retainedHint ?? props.path} onClick={props.expandable ? props.toggle : undefined} draggable
         onDragStart={props.drag.onDragStart} onDragEnd={props.drag.onDragEnd}>
-        <Icon name={props.collapsed ? "ChevronRight" : "ChevronDown"} className="size-3.5 shrink-0" />
+        {props.expandable ? <Icon name={props.collapsed ? "ChevronRight" : "ChevronDown"} className="size-3.5 shrink-0" />
+          : <span aria-hidden="true" className="size-3.5 shrink-0" />}
         <Icon name="Folder" className="size-4 shrink-0" />
         <span className="wt-heading-label">{props.label}</span>
         {props.pinned ? <span aria-label="Pinned folder"><Icon name="Pin" className="size-3 shrink-0" /></span> : null}
         <span className="wt-count">{props.count}</span>
-      </button>
+      </Heading>
+      {retainedHint ? <span id={descriptionId} hidden>{retainedHint}</span> : null}
       <Dropdown.DropdownMenu><Dropdown.DropdownMenuTrigger asChild>
         <button tabIndex={props.tabIndex} className="wt-icon-button wt-menu" aria-label={`Folder actions for ${props.label}`}><Icon name="MoreHorizontal" className="size-4" /></button>
       </Dropdown.DropdownMenuTrigger><Dropdown.DropdownMenuContent align="start">

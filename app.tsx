@@ -32,12 +32,20 @@ const periods: { value: Period; label: string }[] = [
 ];
 type ListRow =
   | { kind: "heading"; key: string; label: string; subtitle?: string; depth: number; count: number; smart?: "input" | "recent" }
-  | { kind: "folder"; key: string; node: FolderNode; depth: number }
+  | { kind: "folder"; key: string; node: FolderNode; depth: number; ancestorKeys: readonly string[] }
   | { kind: "more"; key: string; folderId: string; label: string; depth: number; nextThreadKey: string }
   | { kind: "thread"; key: string; node: ThreadNode; depth: number; groupRepositoryId: string | null; groupRepositoryLabel: string | null; folder: string; scope: string; parentId?: string | null; compact?: boolean; smart?: boolean; pinned?: boolean; summary?: ActivitySummary };
 
 function hasPinnedThread(node: ThreadNode): boolean {
   return (!node.contextOnly && node.thread.isPinned) || node.children.some(hasPinnedThread);
+}
+
+function folderCollapseKey(node: FolderNode): string {
+  return node.custom ? `folder:${node.id}` : `repository:${node.projectId}:${node.repository?.id ?? "unassigned"}`;
+}
+
+function folderCanExpand(node: FolderNode): boolean {
+  return node.children.length > 0 || (node.group?.roots.length ?? 0) > 0;
 }
 
 function threadLocation(row: Extract<ListRow, { kind: "thread" }>, enhanced: boolean): string {
@@ -187,10 +195,9 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const toggle = (key: string) => {
-    const flip = (keys: string[]) => keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key];
-    if (query) setSearchCollapsed(flip);
-    else setPreferences(old => ({ ...old, collapsed: flip(old.collapsed) }));
+  const updateCollapsed = (update: (keys: string[]) => string[]) => {
+    if (query) setSearchCollapsed(update);
+    else setPreferences(old => ({ ...old, collapsed: update(old.collapsed) }));
   };
   function updateSearch(value: string) {
     setSearch(value);
@@ -290,7 +297,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     }
   }
   for (const view of enabledProject && !query ? ["input", "recent"] as const : []) {
-    if (view === "input" && smart.inputCount === 0) continue;
+    if (!smart[view].length) continue;
     rows.push({ kind: "heading", key: `smart:${view}`, label: view === "input" ? "Needs input" : "Recent", depth: 0,
       count: view === "input" ? smart.inputCount : smart.recent.length, smart: view });
     if (preferences.smartExpanded.includes(view)) appendSmart(smart[view], view, 1);
@@ -312,13 +319,14 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
         appendThreads(node.children, folder, headingKey, node.thread.id, depth + 1, retainedOnly, openedOnly || collapsed.has(key));
       }
     }
-    function appendFolder(node: FolderNode, depth: number, retainedOnly = false, openedOnly = false) {
+    function appendFolder(node: FolderNode, ancestorKeys: readonly string[], retainedOnly: boolean, openedOnly: boolean) {
       if (openedOnly && !openedFolders.has(node.id)) return;
       if (retainedOnly && !retainedFolders.has(node.id)) return;
-      const key = node.custom ? `folder:${node.id}` : `repository:${projectId}:${node.repository?.id ?? "unassigned"}`;
-      rows.push({ kind: "folder", key, node, depth });
+      const key = folderCollapseKey(node);
+      const depth = ancestorKeys.length;
+      rows.push({ kind: "folder", key, node, depth, ancestorKeys });
       const retainOnly = retainedOnly || collapsed.has(key);
-      for (const child of node.children) appendFolder(child, depth + 1, retainOnly, openedOnly);
+      for (const child of node.children) appendFolder(child, [...ancestorKeys, key], retainOnly, openedOnly);
       if (!node.group) return;
       const roots = orderedTree(node.group.roots, node.id, preferences);
       if (query || !node.repository || retainOnly || openedOnly) {
@@ -338,7 +346,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       if (firstHidden) rows.push({ kind: "more", key: `more:${node.id}`, folderId: node.id, label: folderDisplayLabel(node), depth: depth + 1,
         nextThreadKey: `thread:${key}:${firstHidden.thread.id}` });
     }
-    for (const node of folders) appendFolder(node, 1, false, collapsed.has(key));
+    for (const node of folders) appendFolder(node, [key], false, collapsed.has(key));
   }
   for (const project of query ? [] : projects.filter(project => project.id !== enabledProject)) {
     const plain = allThreads.filter(thread => thread.projectId === project.id && (!thread.isHidden || thread.id === props.activeThreadId)).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -367,13 +375,24 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const focusKey = rows.some(row => row.key === focusedKey) ? focusedKey
     : rows[Math.min(focusIndex.current, rows.length - 1)]?.key;
   function rowExpanded(row: ListRow) {
-    return row.kind === "heading" && row.smart ? preferences.smartExpanded.includes(row.smart) : !collapsed.has(row.key);
+    if (row.kind === "heading" && row.smart) return preferences.smartExpanded.includes(row.smart);
+    return !collapsed.has(row.key) && (row.kind !== "folder" || !row.ancestorKeys.some(key => collapsed.has(key)));
   }
   function toggleRow(row: ListRow) {
     if (row.kind === "heading" && row.smart) {
       const view = row.smart;
       setPreferences(old => ({ ...old, smartExpanded: old.smartExpanded.includes(view) ? old.smartExpanded.filter(v => v !== view) : [...old.smartExpanded, view] }));
-    } else toggle(row.key);
+    } else if (row.kind === "folder") {
+      if (!rowExpanded(row)) {
+        const path = new Set([...row.ancestorKeys, row.key]);
+        updateCollapsed(keys => keys.filter(key => !path.has(key)));
+      } else {
+        const folder = query ? row.node : flattenFolders(buildFolderTree(allGroups, available, preferences, row.node.projectId, links))
+          .find(node => node.id === row.node.id) ?? row.node;
+        const branch = flattenFolders([folder]).map(folderCollapseKey);
+        updateCollapsed(keys => [...new Set([...keys, ...branch])]);
+      }
+    } else updateCollapsed(keys => keys.includes(row.key) ? keys.filter(key => key !== row.key) : [...keys, row.key]);
   }
   function focusRow(index: number) {
     const position = positionedRows[index];
@@ -403,7 +422,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     const key = event.target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
     const index = rows.findIndex(row => row.key === key); const row = rows[index];
     if (!row) return;
-    const expandable = row.kind === "heading" || row.kind === "folder" || (row.kind === "thread" && row.node.children.length > 0);
+    const expandable = row.kind === "heading" || (row.kind === "folder" && folderCanExpand(row.node)) || (row.kind === "thread" && row.node.children.length > 0);
     switch (event.key) {
       case "ArrowDown": focusRow(Math.min(rows.length - 1, index + 1)); break;
       case "ArrowUp": focusRow(Math.max(0, index - 1)); break;
@@ -556,10 +575,10 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       node.repository?.hostId === projectRoot.hostId && node.repository.path === projectRoot.path;
     return isRoot ? "Project root" : node.label;
   }
-  function renderFolder(row: Extract<ListRow, { kind: "folder" }>, expanded: boolean) {
+  function renderFolder(row: Extract<ListRow, { kind: "folder" }>, showsChildren: boolean) {
     const node = row.node;
     return <FolderRow id={node.id} label={folderDisplayLabel(node)} path={node.repository?.path} count={node.count} depth={row.depth} custom={node.custom} nested={node.parentId !== null}
-      expanded={expanded} collapsed={collapsed.has(row.key)} tabIndex={row.key === focusKey ? 0 : -1} move={() => openMove({ kind: "folder", node })} toggle={() => toggle(row.key)} pinned={preferences.folderPins.includes(node.id)} drag={folderDrag(node)}
+      expandable={folderCanExpand(node)} showsChildren={showsChildren} collapsed={!rowExpanded(row)} tabIndex={row.key === focusKey ? 0 : -1} move={() => openMove({ kind: "folder", node })} toggle={() => toggleRow(row)} pinned={preferences.folderPins.includes(node.id)} drag={folderDrag(node)}
       togglePin={() => setPreferences(old => ({ ...old, folderPins: old.folderPins.includes(node.id) ? old.folderPins.filter(key => key !== node.id) : [...old.folderPins, node.id] }))}
       sort={preferences.folderSort[node.id] ?? "updated"} setSort={mode => setPreferences(old => ({ ...old, folderSort: { ...old.folderSort, [node.id]: mode } }))}
       resetOrder={() => setPreferences(old => ({ ...old, folderOrder: { ...old.folderOrder, [folderScope(node.projectId, node.parentId)]: [] } }))}
@@ -584,7 +603,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setAssignmentError({ message, threadId, path }); throw cause; }
   };
   const selectedCount = groups.reduce((count, group) => count + group.count, 0);
-  const noMatches = enabledProject && status === "ready" && state && !selectedCount;
+  const showPeriodEmpty = !query && enabledProject && status === "ready" && state && !selectedCount;
   const projectLabel = projects.find(project => project.id === enabledProject)?.name ?? "this Project";
   return <div className="wt-sidebar">
     {enabledProject ? <div className="wt-toolbar">
@@ -620,27 +639,27 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       }}>Edit path…</button> : null}
       <button onClick={() => setAssignmentError(null)}>Dismiss</button>
     </div> : null}
-    {!query && noMatches ? <div className="wt-empty" role="status">{period === "all" ? `No threads in ${projectLabel} yet.` : "No threads updated in this period."}
+    {showPeriodEmpty ? <div className="wt-empty" role="status">{period === "all" ? `No threads in ${projectLabel} yet.` : "No threads updated in this period."}
       {period !== "all" ? <button onClick={() => { setPreferences(old => ({ ...old, period: "all" })); if (scroll.current) scroll.current.scrollTop = 0; setViewport(old => ({ ...old, top: 0 })); }}>Show all</button> : null}
     </div> : null}
     <div ref={scroll} className="wt-scroll" onScroll={event => { const top = event.currentTarget.scrollTop; setViewport(v => ({ ...v, top })); }}>
       {status === "loading" ? <p className="wt-empty" role="status">Loading threads…</p>
         : status === "error" ? <p className="wt-empty" role="alert">Could not load threads.</p>
-        : !rows.length ? <p className="wt-empty" role="status">{query ? "No matching threads." : "No threads updated in this period."}</p>
+        : !rows.length ? showPeriodEmpty ? null : <p className="wt-empty" role="status">{query ? "No matching threads." : "No threads updated in this period."}</p>
         : <div role="tree" aria-label="Threads by repository" onKeyDown={treeKeyDown}
           onFocus={event => { const key = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]")?.dataset.rowKey; if (key) { focusInTree.current = true; focusIndex.current = rows.findIndex(row => row.key === key); setFocusedKey(key); } }}
           onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) focusInTree.current = false; }} style={{ height: totalHeight, position: "relative" }}>
           {renderedRows.map(({ row, top, height, shortcutTarget, showsChildren, location }) => {
-            const revealed = row.kind === "heading" && row.smart ? preferences.smartExpanded.includes(row.smart) : !collapsed.has(row.key) || showsChildren;
+            const revealed = rowExpanded(row) || showsChildren;
             const projectHeading = row.key === `project:${enabledProject}`;
             return <div key={row.key} data-row-key={row.key} ref={element => { if (element) rowElements.current.set(row.key, element); else rowElements.current.delete(row.key); }} className="wt-positioned" data-wt-pinned={row.kind === "thread" && row.pinned ? "" : undefined} data-wt-smart-view={row.kind === "thread" && row.smart ? row.folder.slice(6) : undefined} style={{ top, height }}>
             {row.kind === "heading" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`${rowExpanded(row) ? "Collapse" : "Expand"} ${row.label}`} className={`wt-heading wt-depth-${row.depth}${projectHeading ? " wt-project-heading" : ""}`} style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
-              aria-expanded={revealed} title={!rowExpanded(row) && showsChildren ? "Expand all threads. Active or opened threads remain visible while collapsed." : row.subtitle}
+              aria-expanded={revealed} title={!rowExpanded(row) && showsChildren ? "Active or opened threads remain visible while collapsed." : row.subtitle}
               onClick={() => toggleRow(row)}>
               <Icon name={rowExpanded(row) ? "ChevronDown" : "ChevronRight"} className="size-3.5 shrink-0" />
               {row.depth === 1 ? <Icon name="Folder" className="size-4 shrink-0" /> : null}
               <span className="wt-heading-label">{row.label}</span>{projectHeading ? null : <span className="wt-count">{row.count}</span>}
-            </button> : row.kind === "folder" ? renderFolder(row, revealed)
+            </button> : row.kind === "folder" ? renderFolder(row, showsChildren)
               : row.kind === "more" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`Show more threads in ${row.label}`}
                 className="wt-heading wt-show-more" style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
                 onClick={() => {
@@ -650,7 +669,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
               : <ThreadRow tabIndex={row.key === focusKey ? 0 : -1} onMove={node => openMove({ kind: "thread", node })} node={row.node} depth={row.depth} location={location} shortcutTarget={shortcutTarget}
                 enhanced={row.node.thread.projectId === enabledProject} drag={row.node.thread.projectId === enabledProject && !row.pinned ? threadDrag(row) : {}} restore={row.node.thread.projectId === enabledProject && preferences.threadFolders[row.node.thread.id] ? () => locateThread(row.node.thread.id) : undefined}
                 descendantWork={(smart.summaries.get(row.node.thread.id)?.running ?? 0) > 0}
-                compact={row.compact} expanded={revealed} branchCollapsed={collapsed.has(row.key)} toggle={() => toggle(row.key)} active={!row.compact && props.activeThreadId === row.node.thread.id}
+                compact={row.compact} expanded={revealed} branchCollapsed={collapsed.has(row.key)} toggle={() => toggleRow(row)} active={!row.compact && props.activeThreadId === row.node.thread.id}
                 onNavigate={props.onNavigate} repositories={repositories} onAssign={assign}
                 onPath={node => { setPathNode(node); setPath(node.repository?.path ?? node.thread.environment?.path ?? ""); setAssignmentError(null); }} />}
             </div>;
