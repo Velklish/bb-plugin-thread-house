@@ -68,15 +68,14 @@ export function FolderRow(props: FolderProps) {
   return <Context.ContextMenu><Context.ContextMenuTrigger asChild>
     <div className="wt-row wt-folder" data-wt-folder-id={props.id} role="treeitem" aria-level={props.depth + 1}
       aria-expanded={props.expandable ? !props.collapsed : undefined} aria-describedby={describedBy}
-      onDragOver={props.drag.onDragOver} onDragLeave={props.drag.onDragLeave} onDrop={props.drag.onDrop}
-      style={{ paddingLeft: 8 + props.depth * 12 }}>
+      onDragOver={props.drag.onDragOver} onDragLeave={props.drag.onDragLeave} onDrop={props.drag.onDrop}>
       <Heading data-wt-primary tabIndex={props.tabIndex} className="wt-heading"
         aria-label={props.expandable ? `${props.collapsed ? "Expand" : "Collapse"} ${props.label}` : undefined}
         aria-describedby={describedBy} title={retainedHint ?? props.path} onClick={props.expandable ? props.toggle : undefined} draggable
         onDragStart={props.drag.onDragStart} onDragEnd={props.drag.onDragEnd}>
-        {props.expandable ? <Icon name={props.collapsed ? "ChevronRight" : "ChevronDown"} className="size-3.5 shrink-0" />
-          : <span aria-hidden="true" className="size-3.5 shrink-0" />}
-        <Icon name="Folder" className="size-4 shrink-0" />
+        <span className="wt-indent" aria-hidden>{props.expandable
+          ? <Icon name={props.collapsed ? "ChevronRight" : "ChevronDown"} className="size-3.5 shrink-0" /> : null}</span>
+        <span className="wt-provider-slot" aria-hidden><Icon name="Folder" className="size-4 shrink-0" /></span>
         <span className="wt-heading-label">{props.label}</span>
         {props.pinned ? <span aria-label="Pinned folder"><Icon name="Pin" className="size-3 shrink-0" /></span> : null}
         <span className="wt-count">{props.count}</span>

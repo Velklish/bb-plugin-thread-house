@@ -9,7 +9,7 @@ Thread House turns a busy sidebar into a place you can navigate. Group threads b
 Requires BB 0.46.0 or later and Plugin SDK 0.6.37 compatibility.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.3
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.4
 ```
 
 Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
@@ -26,8 +26,8 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - A parent with children in other folders appears there as a compact, muted link without metadata or selected highlighting. Its own folder keeps the full row. Each copy can be expanded independently.
 - Thread subtitles show the branch reported by that thread's BB environment when it differs from `main` and `master`. Checkout context stays visible where useful. A **Git worktree** icon marks environments BB reports as worktrees.
 - Clones with the same Git origin can share a folder while retaining their individual checkout labels. Folder actions can separate them again.
-- Create, nest, rename, pin, sort, and reorder virtual folders. Drag threads between folders and reorder siblings, or use **Move to…** in the thread or folder actions menu. Folder destinations exclude the folder itself and its descendants.
-- Navigate rows with **Arrow Up/Down**, **Home/End**, and **Arrow Left/Right** to collapse, expand, or reach a parent. Navigation scrolls virtualized rows into view without opening a thread. **Enter** opens a focused thread; **Tab** reaches its actions.
+- Create, nest, rename, pin, sort, and reorder virtual folders. Drag threads between folders and reorder siblings, or use **Move to…** in the thread or folder actions menu. If repository labels collide, the destination includes the checkout path, even for nested folders. Folder destinations exclude the folder itself and its descendants; **Top level** moves a folder out of its parent.
+- Navigate rows with **Arrow Up/Down**, **Home/End**, and **Arrow Left/Right** to collapse, expand, or reach a parent. Navigation scrolls virtualized rows into view without opening a thread. **Tab** enters at a visible row and reaches its actions. **Enter** opens a focused thread.
 - **Undo** restores the last layout change in this window, including moves, folder removal, sorting, and grouping. It preserves the current **Updated** filter and collapse state. A layout received from another window clears Undo so it cannot overwrite that window's work.
 - Reordering siblings switches their folder to **Manual** sorting. Threads and folders that appear after a manual order was saved are shown above it, newest first. Choose another **Sort by** mode or **Reset folder order** to return to automatic ordering.
 - A thread without its own location follows its nearest moved ancestor, so agents started later stay in their parent's folder. Drag one elsewhere to place it separately; **Automatic folder** returns it to its parent's folder. Moving or restoring a parent preserves children placed in other folders. Older duplicated placements that merely followed the parent are removed when that parent moves.
@@ -36,12 +36,12 @@ Choose the sidebar provider under **Settings → Appearance → Sidebar** if ano
 - An opened internal helper thread also appears while selected; other hidden helper threads stay hidden.
 - **Pinned** at the top shows visible, unarchived pinned threads from every Project in BB's pin order. **Updated** does not hide these entries. Use the normal BB thread actions to pin or unpin; repository and virtual-folder entries remain in place.
 - Filter the selected Project by **Updated**: **Last 24 hours**, **Last 3 days**, **Last 7 days**, or **All**. Other Projects are not affected by this filter. When the selected Project has no matches, **Show all** clears the time filter.
-- **Search threads and repositories** searches titles and repository names across the selected Project, including threads outside **Updated**. Matching threads retain their repository and parent path. Clear the field or press **Escape** to return to the previous filters and collapsed folders.
+- **Search threads and repositories** searches titles, repository names, and the **Project root** label across the selected Project, including threads outside **Updated**. Title matches can appear while repositories are still loading. Search waits for the default checkout before ruling out a **Project root** match. If a relevant lookup fails, an empty result says the repository search is incomplete. Matching threads retain their repository and parent path. Clear the field or press **Escape** to return to the previous filters and collapsed folders.
 - **Sidebar actions** contains **New folder** and **Refresh repositories** beside search and the activity period. Thread actions surface on hover and focus, and stay visible on touch.
 - **Project root** identifies a repository whose path and host match the Project's default checkout. Other repository folders keep their names and counts.
 - Expanded repository folders start with ten quiet thread families. **Show more** reveals ten more in that folder. Open, pinned, active, and unread threads keep their parent paths visible beyond that limit.
 - **Needs input** appears when at least one visible, unarchived thread is waiting. A thread can show unread activity alongside a work indicator, including when work is running in a child.
-- **Recent** is hidden when it has no entries. Empty folders have no disclosure arrow, but you can still focus, drag, and manage them.
+- **Recent** shows a separate indicator on rows with child threads waiting for input. On a narrow sidebar, indentation compresses and this indicator takes priority over secondary icons. **Recent** is hidden when it has no entries. Empty folders have no disclosure arrow, but you can still focus, drag, and manage them.
 - Open **Actions → Repository → Choose path…** when a thread starts in a parent directory and edits a nested repository.
 
 Virtual folder layout is stored separately for each enabled Project in the browser. Windows sharing that storage pick up each other's changes. A saved field that cannot be read falls back to its default without discarding the rest of the layout. Repository assignments are stored in the thread's plugin metadata; neither changes Git files or the index.

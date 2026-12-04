@@ -31,7 +31,7 @@ async function mount(stateProvider?: () => RepositoryState | Promise<RepositoryS
     sidebarRowStatuses,
   });
   cleanup.push(() => slot.lifecycle.unmount());
-  await slot.findByText("sample-app", { selector: ".wt-heading-label" });
+  await slot.findAllByText("sample-app", { selector: ".wt-heading-label" });
   return slot;
 }
 const preferences = () => JSON.parse(localStorage.getItem(`${STORAGE_KEY}:workspace`)!);
@@ -607,13 +607,19 @@ it("restores thread locations from the destination after merging a manually chos
   expect(slot.getByText("sample-app").closest("button")!.querySelector(".wt-count")!.textContent).toBe("1");
 });
 it("shows Needs input with waiting children and Recent with roots, their children and aggregate activity", async () => {
-  const slot = await mount(undefined, [thread("task", { updatedAt: 1 }), thread("waiting-worker", { parentThreadId: "task", hasPendingInteraction: true }), thread("running-worker", { parentThreadId: "task", status: "active" })]);
+  const task = thread("task", { updatedAt: 1, isPinned: true });
+  task.environment = { ...task.environment!, isWorktree: true };
+  const slot = await mount(undefined, [task, thread("waiting-worker", { parentThreadId: "task", hasPendingInteraction: true }), thread("running-worker", { parentThreadId: "task", status: "active" })]);
   expect(slot.getByText("Needs input").closest("button")!.querySelector(".wt-count")!.textContent).toBe("1");
   expect([...slot.container.querySelectorAll('[data-wt-smart-view="input"] [data-wt-thread-id]')].map(e => e.getAttribute("data-wt-thread-id"))).toEqual(["task", "waiting-worker"]);
   fireEvent.click(slot.getByText("Recent"));
   const recent = [...slot.container.querySelectorAll('[data-wt-smart-view="recent"] [data-wt-thread-id]')];
   expect(recent.map(e => e.getAttribute("data-wt-thread-id"))).toEqual(["task", "running-worker", "waiting-worker"]);
-  expect(recent[0].textContent).toContain("1 need input · 1 running");
+  const childStatus = recent[0].querySelector('.wt-child-status[aria-label="1 child thread needs input"]');
+  expect(childStatus?.nextElementSibling?.getAttribute("aria-label")).toBe("Git worktree");
+  expect(recent[0].querySelector(".wt-location")?.textContent).toContain("1 running");
+  expect(recent[0].querySelector(".wt-location")?.textContent).not.toContain("need input");
+  expect(recent[2].querySelector(".wt-child-status")).toBeNull();
   const targets = [...slot.container.querySelectorAll("[data-sidebar-thread-shortcut-target]")].map(e => e.getAttribute("data-sidebar-thread-id"));
   expect(new Set(targets).size).toBe(targets.length);
 });
@@ -668,6 +674,60 @@ it("keeps a tab stop in the visible search results after resetting a scrolled tr
   expect(document.activeElement).toBe(search);
   expect(slot.queryByText("reference task 34")).toBeNull();
   expect(slot.getByRole("tree").querySelectorAll('[data-wt-primary][tabindex="0"]')).toHaveLength(1);
+});
+it.each(["search", "blur"])("enters the tree at the first visible row after scrolling and leaving focus via %s", async exit => {
+  const slot = await mount(undefined, [thread("parent"), ...Array.from({ length: 42 }, (_, i) => thread(`worker-${i}`, { parentThreadId: "parent" }))]);
+  const search = slot.getByRole("searchbox");
+  const tree = slot.getByRole("tree");
+  const scroll = slot.container.querySelector(".wt-scroll")!;
+  const initial = tree.querySelector('[data-wt-primary][tabindex="0"]')!;
+  expect(initial).toBeTruthy();
+  act(() => search.focus());
+  fireEvent.scroll(scroll, { target: { scrollTop: 850 } });
+  expect(tree.contains(initial)).toBe(false);
+  expect(document.activeElement).toBe(search);
+  const firstInViewport = [...tree.querySelectorAll<HTMLElement>("[data-row-key]")]
+    .find(row => parseFloat(row.style.top) + parseFloat(row.style.height) > 850);
+  const entry = firstInViewport!.querySelector<HTMLElement>("[data-wt-primary]")!;
+  expect([...tree.querySelectorAll('[data-wt-primary][tabindex="0"]')]).toEqual([entry]);
+  act(() => entry.focus());
+  fireEvent.scroll(scroll, { target: { scrollTop: 0 } });
+  expect(document.activeElement).toBe(entry);
+  await act(async () => { if (exit === "blur") entry.blur(); else search.focus(); });
+  expect(document.activeElement).toBe(exit === "blur" ? document.body : search);
+  expect(entry.tabIndex).toBe(-1);
+  expect([...tree.querySelectorAll('[data-wt-primary][tabindex="0"]')]).toEqual([tree.querySelector("[data-wt-primary]")]);
+});
+it("keeps title matches during repository discovery and waits before declaring no matches", async () => {
+  let resolve!: (state: RepositoryState) => void;
+  const initial = new Promise<RepositoryState>(done => { resolve = done; });
+  const loading = mount(() => initial, [thread("parent")]);
+  const search = await waitFor(() => {
+    expect(document.body.textContent).toContain("Refreshing repositories…");
+    return document.querySelector('input[type="search"]')!;
+  });
+  fireEvent.change(search, { target: { value: "parent" } });
+  expect(document.querySelector('[data-wt-thread-id="parent"]')).toBeTruthy();
+  fireEvent.change(search, { target: { value: "sample-app" } });
+  expect(document.body.textContent).not.toContain("No matching threads.");
+  await act(async () => resolve({ environments: [{ environmentId: "env", repository, error: null }], assignments: [] }));
+  const slot = await loading;
+  expect(renderedThreads(slot)).toEqual(["parent"]);
+  fireEvent.change(search, { target: { value: "missing repo" } });
+  expect(slot.getByText("No matching threads.")).toBeTruthy();
+});
+it("describes an incomplete search after repository discovery fails", async () => {
+  let fails = false;
+  const slot = await mount(() => {
+    if (fails) throw new Error("Permission denied");
+    return { environments: [{ environmentId: "env", repository, error: null }], assignments: [] };
+  });
+  fails = true;
+  await slot.behavior.emitRealtime("changed", {});
+  await slot.findByText("Permission denied");
+  fireEvent.change(slot.getByRole("searchbox"), { target: { value: "missing" } });
+  expect(slot.getByText("Search by repository is incomplete.")).toBeTruthy();
+  expect(slot.queryByText("No matching threads.")).toBeNull();
 });
 it("keeps a nested repository and a cross-repository parent in search results", async () => {
   const other = { ...repository, id: "other", label: "library-repo" };
@@ -822,24 +882,46 @@ it("shows each thread's branch and gives main, master and detached checkouts sin
     expect(row.closest<HTMLElement>(".wt-positioned")!.style.height).toBe(index < 3 ? "32px" : "40px");
   }
 });
-it("marks only the default project checkout on the matching host as Project root", async () => {
+it.each([false, true])("searches the default project checkout as Project root (lookup fails: %s)", async fail => {
   const remote = { ...repository, id: "other-host:sample-app/.git", hostId: "remote" };
   const first = thread("local");
   const second = thread("remote", { host: { id: "remote", name: "Remote" }, environment: { ...first.environment!, id: "remote-env" } });
+  let release!: () => void;
+  const lookup = new Promise<void>(resolve => { release = resolve; });
   const pluginApp = await loadPluginApp(async () => app);
   const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "local", activeProjectId: "workspace", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "workspace", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: [first, second] },
-    sdk: { projects: { get: async () => ({ id: "workspace", name: "workspace", kind: "standard", gitRemoteUrl: null, createdAt: 0, updatedAt: 0,
-      sources: [
+    sdk: { projects: { get: async () => {
+      await lookup;
+      if (fail) throw new Error("Project lookup failed");
+      return { id: "workspace", name: "workspace", kind: "standard", gitRemoteUrl: null, createdAt: 0, updatedAt: 0, sources: [
         { id: "default-source", projectId: "workspace", hostId: repository.hostId, path: repository.path, type: "local_path", isDefault: true, createdAt: 0, updatedAt: 0 },
         { id: "extra-source", projectId: "workspace", hostId: remote.hostId, path: remote.path, type: "local_path", isDefault: false, createdAt: 0, updatedAt: 0 },
-      ] }) } },
+      ] };
+    } } },
     rpc: { state: () => ({ environments: [{ environmentId: "env", repository, error: null }, { environmentId: "remote-env", repository: remote, error: null }], assignments: [] }) },
   });
   cleanup.push(() => slot.lifecycle.unmount());
+  await slot.findAllByText("sample-app", { selector: ".wt-heading-label" });
+  const search = slot.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "sample-app" } });
+  expect(renderedThreads(slot)).toEqual(expect.arrayContaining(["local", "remote"]));
+  fireEvent.change(search, { target: { value: "Project root" } });
+  expect(slot.getByText("Checking the Project root…")).toBeTruthy();
+  expect(slot.queryByText("No matching threads.")).toBeNull();
+  await act(async () => release());
+  if (fail) {
+    expect(slot.getByText("Search by repository is incomplete.")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "unrelated" } });
+    expect(slot.getByText("No matching threads.")).toBeTruthy();
+    return;
+  }
   const root = (await slot.findByText("Project root")).closest(".wt-folder");
   expect(root?.getAttribute("data-wt-folder-id")).toBe(JSON.stringify(["workspace", repository.id]));
+  expect(renderedThreads(slot)).toEqual(["local"]);
+  fireEvent.change(search, { target: { value: "sample-app" } });
+  expect(renderedThreads(slot)).toEqual(expect.arrayContaining(["local", "remote"]));
   expect(slot.getByText("sample-app").closest(".wt-folder")?.getAttribute("data-wt-folder-id")).toBe(JSON.stringify(["workspace", remote.id]));
 });
 it.each([true, false, null])("marks worktree sessions only when isWorktree=%s is true", async isWorktree => {
@@ -847,7 +929,11 @@ it.each([true, false, null])("marks worktree sessions only when isWorktree=%s is
   const task = thread("task"); task.environment = { ...task.environment!, isWorktree, path: "/worktrees/task" };
   const slot = await mount(undefined, [task]);
   const icon = slot.getByText("task").closest(".wt-row")!.querySelector('[aria-label="Git worktree"]');
-  if (isWorktree) { expect(icon).toBeTruthy(); expect(icon!.getAttribute("title")).toBe("Git worktree"); }
+  if (isWorktree) {
+    expect(icon).toBeTruthy();
+    expect(icon!.getAttribute("title")).toBe("Git worktree");
+    expect(icon!.previousElementSibling).toBe(slot.getByText("task").closest(".wt-thread-text"));
+  }
   else expect(icon).toBeNull();
 });
 it("positions mixed-height rows without gaps and reaches the final worker when scrolling", async () => {
@@ -982,6 +1068,44 @@ it("moves a thread through its action menu without dragging", async () => {
   fireEvent.click(slot.getByRole("button", { name: "Move" }));
   expect(preferences().threadFolders).toEqual({ parent: id });
   expect(slot.getByText("Destination").closest(".wt-folder")!.textContent).toContain("2");
+});
+it("uses checkout paths to distinguish same-named repository destinations", async () => {
+  const other = { ...repository, id: "archive", path: "/archive/sample-app" };
+  const target = "custom:archive-review";
+  localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({
+    customFolders: { "custom:review": { projectId: "workspace", label: "Review" }, [target]: { projectId: "workspace", label: "Review" } },
+    folderParents: { "custom:review": JSON.stringify(["workspace", repository.id]), [target]: JSON.stringify(["workspace", other.id]) },
+  }));
+  const first = thread("parent");
+  const second = thread("other", { environment: { ...first.environment!, id: "archive" } });
+  const slot = await mount(() => ({ environments: [
+    { environmentId: "env", repository, error: null }, { environmentId: "archive", repository: other, error: null },
+  ], assignments: [] }), [first, second]);
+  fireEvent.click(slot.getByLabelText("Actions for parent"));
+  fireEvent.click(await slot.findByText("Move to…"));
+  const select = await slot.findByLabelText("Destination folder") as HTMLSelectElement;
+  expect([...select.options].map(option => option.label)).toEqual(expect.arrayContaining([
+    `sample-app — ${repository.path}`, `sample-app — ${other.path}`,
+    `sample-app — ${repository.path} / Review`, `sample-app — ${other.path} / Review`,
+  ]));
+  fireEvent.change(select, { target: { value: target } });
+  fireEvent.click(slot.getByRole("button", { name: "Move" }));
+  expect(preferences().threadFolders).toEqual({ parent: target });
+});
+it("names hosts when folder destinations have the same checkout path", async () => {
+  const remote = { ...repository, id: "remote", hostId: "remote" };
+  const first = thread("parent");
+  const second = thread("other", { host: { id: "remote", name: "Remote machine" }, environment: { ...first.environment!, id: "remote" } });
+  const slot = await mount(() => ({ environments: [
+    { environmentId: "env", repository, error: null }, { environmentId: "remote", repository: remote, error: null },
+  ], assignments: [] }), [first, second]);
+  await createFolder(slot, "Destination");
+  fireEvent.contextMenu(slot.getByText("Destination").closest(".wt-folder")!);
+  fireEvent.click(await slot.findByText("Move to…"));
+  const select = await slot.findByLabelText("Destination folder") as HTMLSelectElement;
+  expect([...select.options].map(option => option.label)).toEqual(expect.arrayContaining([
+    "Top level", `sample-app — ${repository.path} (Mac)`, `sample-app — ${repository.path} (Remote machine)`,
+  ]));
 });
 it("navigates and pages the virtual tree with End, Home and arrow keys without opening threads", async () => {
   localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [] }));

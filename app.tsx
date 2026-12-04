@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import {
   definePluginApp, experimental_Icon as Icon, experimental_ProviderIcon as ProviderIcon,
   experimental_ThreadActionsMenu as ThreadMenu, experimental_ThreadActionsContextMenu as ContextMenu,
@@ -25,6 +25,7 @@ const ROW_HEIGHT = 40;
 const SINGLE_LINE_ROW_HEIGHT = 32;
 const COMPACT_ROW_HEIGHT = 28;
 const REPOSITORY_PAGE_SIZE = 10;
+const PROJECT_ROOT_LABEL = "Project root";
 const DRAG_TYPE = "application/x-thread-house";
 const periods: { value: Period; label: string }[] = [
   { value: "1", label: "Last 24 hours" }, { value: "3", label: "Last 3 days" },
@@ -52,7 +53,7 @@ function threadLocation(row: Extract<ListRow, { kind: "thread" }>, enhanced: boo
   const { node, summary, groupRepositoryId, groupRepositoryLabel } = row;
   const branch = node.thread.environment?.branchName;
   return [
-    summary?.needsInput ? `${summary.needsInput} need input` : null,
+    row.folder !== "smart:recent" && summary?.needsInput ? `${summary.needsInput} need input` : null,
     summary?.running ? `${summary.running} running` : null,
     enhanced && ((node.repository?.id ?? null) !== groupRepositoryId || (node.repository?.label ?? null) !== groupRepositoryLabel)
       ? node.repository?.label ?? "Unassigned" : null,
@@ -61,11 +62,11 @@ function threadLocation(row: Extract<ListRow, { kind: "thread" }>, enhanced: boo
   ].filter(Boolean).join(" · ");
 }
 
-function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, descendantWork, expanded, branchCollapsed, toggle, active, onNavigate, repositories, onAssign, onPath, onMove, tabIndex, compact = false, enhanced = true }: {
+function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, descendantWork, descendantNeedsInput, expanded, branchCollapsed, toggle, active, onNavigate, repositories, onAssign, onPath, onMove, tabIndex, compact = false, enhanced = true }: {
   node: ThreadNode; depth: number; location: string; expanded: boolean; branchCollapsed: boolean;
   shortcutTarget: boolean; tabIndex: number; onMove(node: ThreadNode): void;
   drag: RowDrag; restore?: () => void;
-  descendantWork: boolean;
+  descendantWork: boolean; descendantNeedsInput: number;
   toggle(): void; active: boolean; onNavigate(): void; repositories: Repository[];
   onAssign(threadId: string, path: string | null): Promise<void>; onPath(node: ThreadNode): void;
   enhanced?: boolean;
@@ -104,25 +105,29 @@ function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, desce
   const primaryWork = pluginStatus ? pluginStatus.tone === "running" : isWorkIndicator(indicator);
   const primaryUnread = !pluginStatus && (indicator === "unread-error" || indicator === "unread-success");
   const working = threadIsWorking(t) || descendantWork || rowStatus?.tone === "running";
+  const childInputLabel = descendantNeedsInput === 1 ? "1 child thread needs input" : `${descendantNeedsInput} child threads need input`;
   return <ContextMenu thread={target} inline={inline}>
     <div className={`wt-row wt-thread-row ${active ? "wt-selected" : ""} ${node.contextOnly ? "wt-context" : ""} ${compact ? "wt-compact" : ""}`}
       role="treeitem" aria-level={depth + 1} aria-expanded={node.children.length ? expanded : undefined}
-      data-wt-thread-id={t.id} onDragOver={drag.onDragOver} onDragLeave={drag.onDragLeave} onDrop={drag.onDrop}
-      style={{ paddingLeft: 8 + depth * 12 }}>
+      data-wt-thread-id={t.id} onDragOver={drag.onDragOver} onDragLeave={drag.onDragLeave} onDrop={drag.onDrop}>
       {node.children.length ? <button tabIndex={tabIndex} className="wt-icon-button" aria-label={`${branchCollapsed ? "Expand" : "Collapse"} ${t.displayTitle}`} onClick={toggle}>
         <Icon name={branchCollapsed ? "ChevronRight" : "ChevronDown"} className="size-3.5" />
-      </button> : <span className="wt-indent" />}
+      </button> : null}
       <a {...splitProps} href={t.href} className="wt-thread-link" data-wt-primary tabIndex={tabIndex}
         data-sidebar-thread-shortcut-target={shortcutTarget ? "" : undefined} data-sidebar-thread-id={shortcutTarget ? t.id : undefined}
         aria-current={active ? "page" : undefined} aria-keyshortcuts={shortcut?.ariaKeyshortcuts}
         title={`${t.displayTitle}\n${t.environment?.path ?? "No environment"}${node.contextOnly ? "\nParent retained for a child in this view" : ""}`}
         onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); navigate.toThread(t.id); onNavigate(); } }}>
-        {!compact && provider ? <ProviderIcon providerKind="agent" provider={provider} className="size-4 shrink-0" /> : null}
-        {t.environment?.isWorktree === true ? <span className="wt-worktree" role="img" aria-label="Git worktree" title="Git worktree"><Icon name="Fork" className="size-3 shrink-0" aria-hidden /></span> : null}
+        {node.children.length === 0 ? <span className="wt-indent" aria-hidden /> : null}
+        <span className="wt-provider-slot" aria-hidden>{!compact && provider ? <ProviderIcon providerKind="agent" provider={provider} className="size-4 shrink-0" /> : null}</span>
         <span className="wt-thread-text"><span className="wt-title-line"><span className="wt-title"><ThreadTitle threadId={t.id} /></span>
           {!compact && working && t.isUnread && !primaryUnread
             ? <span className="wt-unread" role="img" aria-label="Unread" title="Unread" /> : null}</span>
           {location ? <span className="wt-location" title={location}>{location}</span> : null}</span>
+        {descendantNeedsInput > 0 ? <span className="wt-child-status" role="img" aria-label={childInputLabel} title={childInputLabel}>
+          <span aria-hidden><StatusGlyph indicator="waiting-for-input" size="compact" /></span>
+        </span> : null}
+        {t.environment?.isWorktree === true ? <span className="wt-worktree" role="img" aria-label="Git worktree" title="Git worktree"><Icon name="Fork" className="size-3 shrink-0" aria-hidden /></span> : null}
         {compact ? <Icon name="ArrowUpRight" className="size-3 shrink-0" aria-hidden /> : null}
         {!compact && t.isPinned ? <Icon name="Pin" className="size-3 shrink-0" /> : null}
         {!compact ? <StatusGlyph indicator={indicator} rowStatus={rowStatus} /> : null}
@@ -144,9 +149,10 @@ export function ThreadHouseList(props: PluginThreadListProps) {
 function ProjectThreadList(props: PluginThreadListProps & { enabledProject: string | null }) {
   const { enabledProject } = props;
   const sdk = useSdk();
-  const [projectRoot, setProjectRoot] = useState<{ projectId: string; hostId: string; path: string } | null>(null);
+  const [projectRoot, setProjectRoot] = useState<{ projectId: string; hostId: string; path: string } | null | "loading" | "error">("loading");
   useEffect(() => {
     if (!enabledProject) return;
+    setProjectRoot("loading");
     const controller = new AbortController();
     const { signal } = controller;
     void (async () => {
@@ -154,7 +160,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
         const project = await sdk.projects.get({ projectId: enabledProject, signal });
         if (!signal.aborted) setProjectRoot(project.sources.find(source => source.isDefault) ?? null);
       } catch {
-        if (!signal.aborted) setProjectRoot(null);
+        if (!signal.aborted) setProjectRoot("error");
       }
     })();
     return () => controller.abort();
@@ -256,7 +262,7 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const projectIds = [...new Set([...displayedGroups.map(g => g.projectId), ...Object.values(preferences.customFolders).filter(f => f.projectId === enabledProject).map(f => f.projectId)])];
   const trees = new Map(projectIds.map(id => {
     const folders = buildFolderTree(displayedGroups, available, preferences, id, links);
-    return [id, query ? searchFolderTree(folders, query) : folders];
+    return [id, query ? searchFolderTree(folders, query, folderDisplayLabel) : folders];
   }));
   const retainedThreads = new Map<string, Set<string>>();
   const retainedFolders = new Set<string>();
@@ -370,10 +376,16 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const pendingFocus = useRef<string | null>(null);
   const pageFocus = useRef<string | null>(null);
   const rowElements = useRef(new Map<string, HTMLDivElement>());
-  const focusInTree = useRef(false);
+  const [focusInTree, setFocusInTree] = useState(false);
   const focusIndex = useRef(0);
-  const focusKey = rows.some(row => row.key === focusedKey) ? focusedKey
-    : rows[Math.min(focusIndex.current, rows.length - 1)]?.key;
+  const rememberedRow = positionedRows.find(({ row }) => row.key === focusedKey)
+    ?? positionedRows[Math.min(focusIndex.current, positionedRows.length - 1)];
+  const viewportBottom = viewport.top + viewport.height;
+  const inViewport = ({ top, height }: { top: number; height: number }) => top + height > viewport.top && top < viewportBottom;
+  const visibleRows = positionedRows.filter(({ row, top, height }) =>
+    (top + height > viewport.top - 6 * ROW_HEIGHT && top < viewportBottom + 6 * ROW_HEIGHT) || (focusInTree && row === rememberedRow?.row));
+  const focusRowPosition = focusInTree || (rememberedRow && inViewport(rememberedRow)) ? rememberedRow : visibleRows.find(inViewport) ?? visibleRows[0];
+  const focusKey = focusRowPosition?.row.key;
   function rowExpanded(row: ListRow) {
     if (row.kind === "heading" && row.smart) return preferences.smartExpanded.includes(row.smart);
     return !collapsed.has(row.key) && (row.kind !== "folder" || !row.ancestorKeys.some(key => collapsed.has(key)));
@@ -410,10 +422,10 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
       pageFocus.current = null;
       if (next >= 0) { focusRow(next); return; }
     }
-    const key = pendingFocus.current ?? (focusInTree.current && focusedKey !== focusKey ? focusKey : null);
+    const key = pendingFocus.current ?? (focusInTree && focusedKey !== focusKey ? focusKey : null);
     if (!key) return;
     const active = document.activeElement;
-    if (active && active !== document.body && !scroll.current?.contains(active)) { pendingFocus.current = null; focusInTree.current = false; return; }
+    if (active && active !== document.body && !scroll.current?.contains(active)) { pendingFocus.current = null; setFocusInTree(false); return; }
     const element = rowElements.current.get(key)?.querySelector<HTMLElement>("[data-wt-primary]");
     if (element) { pendingFocus.current = null; element.focus({ preventScroll: true }); }
   });
@@ -441,7 +453,6 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     }
     event.preventDefault(); event.stopPropagation();
   }
-  const visibleRows = positionedRows.filter(({ row, top, height }) => top + height > viewport.top - 6 * ROW_HEIGHT && top < viewport.top + viewport.height + 6 * ROW_HEIGHT || focusInTree.current && row.key === focusKey);
   const fullTargets = new Set(visibleRows.flatMap(({ row }) => row.kind === "thread" && !row.compact ? [row.node.thread.id] : []));
   const shortcutTargets = new Set<string>();
   const renderedRows = visibleRows.map(positioned => {
@@ -550,14 +561,35 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const moveCandidates = moveFolders.filter(folder => moveDialog?.kind === "thread"
     ? !folder.repository || folder.repository.hostId === moveDialog.node.thread.host?.id
     : moveDialog && moveFolder(preferences, moveTree, moveDialog.node.id, folder.id, "inside") !== null);
-  function folderLabel(folder: FolderNode) {
-    const names = [folder.label];
+  const moveFoldersById = new Map(moveFolders.map(folder => [folder.id, folder]));
+  function moveFolderPath(folder: FolderNode) {
+    const path = [folder];
     for (let parent = folder.parentId; parent;) {
-      const node = moveFolders.find(candidate => candidate.id === parent);
+      const node = moveFoldersById.get(parent);
       if (!node) break;
-      names.unshift(node.label); parent = node.parentId;
+      path.unshift(node); parent = node.parentId;
     }
-    return names.join(" / ");
+    return path;
+  }
+  const movePaths = new Map(moveFolders.map(folder => [folder.id, moveFolderPath(folder)]));
+  const unqualifiedLabels = new Map([...movePaths].map(([id, path]) => [id, path.map(folderDisplayLabel).join(" / ")]));
+  const foldersByLabel = new Map<string, FolderNode[]>();
+  for (const folder of moveFolders) {
+    const label = unqualifiedLabels.get(folder.id)!;
+    const matches = foldersByLabel.get(label);
+    if (matches) matches.push(folder); else foldersByLabel.set(label, [folder]);
+  }
+  function moveSegmentLabel(folder: FolderNode) {
+    const label = folderDisplayLabel(folder);
+    const repository = folder.repository;
+    const matches = foldersByLabel.get(unqualifiedLabels.get(folder.id)!);
+    if (!repository || !matches || matches.length < 2) return label;
+    const samePath = matches.flatMap(candidate => candidate.repository?.path === repository.path ? [candidate.repository] : []);
+    if (samePath.length < 2) return `${label} — ${repository.path}`;
+    const hostName = (hostId: string) => allThreads.find(thread => thread.host?.id === hostId)?.host?.name ?? hostId;
+    const name = hostName(repository.hostId);
+    const host = samePath.filter(candidate => hostName(candidate.hostId) === name).length === 1 ? name : repository.hostId;
+    return `${label} — ${repository.path} (${host})`;
   }
   function currentMoveDestination(dialog: NonNullable<typeof moveDialog>) {
     const saved = dialog.kind === "thread" ? preferences.threadFolders[dialog.node.thread.id] : dialog.node.parentId;
@@ -571,9 +603,9 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     setMoveDialog(dialog);
   }
   function folderDisplayLabel(node: FolderNode) {
-    const isRoot = projectRoot?.projectId === node.projectId &&
+    const isRoot = typeof projectRoot === "object" && projectRoot?.projectId === node.projectId &&
       node.repository?.hostId === projectRoot.hostId && node.repository.path === projectRoot.path;
-    return isRoot ? "Project root" : node.label;
+    return isRoot ? PROJECT_ROOT_LABEL : node.label;
   }
   function renderFolder(row: Extract<ListRow, { kind: "folder" }>, showsChildren: boolean) {
     const node = row.node;
@@ -598,6 +630,12 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     />;
   }
   const failures = state?.environments.filter(e => e.error) ?? [];
+  const searchIncludesProjectRoot = !!query && PROJECT_ROOT_LABEL.toLowerCase().includes(query);
+  const repositorySearchPending = loading || (!state && !error && connected);
+  const searchIncomplete = !connected || !!error || failures.length > 0 || (searchIncludesProjectRoot && projectRoot === "error");
+  const emptyListMessage = !query ? "No threads updated in this period." : repositorySearchPending ? null
+    : searchIncludesProjectRoot && projectRoot === "loading" ? "Checking the Project root…"
+    : searchIncomplete ? "Search by repository is incomplete." : "No matching threads.";
   const assign = async (threadId: string, path: string | null) => {
     try { await rpc.call("assign", { threadId, path }); setAssignmentError(null); }
     catch (cause) { const message = cause instanceof Error ? cause.message : String(cause); setAssignmentError({ message, threadId, path }); throw cause; }
@@ -645,15 +683,22 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
     <div ref={scroll} className="wt-scroll" onScroll={event => { const top = event.currentTarget.scrollTop; setViewport(v => ({ ...v, top })); }}>
       {status === "loading" ? <p className="wt-empty" role="status">Loading threads…</p>
         : status === "error" ? <p className="wt-empty" role="alert">Could not load threads.</p>
-        : !rows.length ? showPeriodEmpty ? null : <p className="wt-empty" role="status">{query ? "No matching threads." : "No threads updated in this period."}</p>
+        : !rows.length ? !showPeriodEmpty && emptyListMessage && <p className="wt-empty" role="status">{emptyListMessage}</p>
         : <div role="tree" aria-label="Threads by repository" onKeyDown={treeKeyDown}
-          onFocus={event => { const key = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]")?.dataset.rowKey; if (key) { focusInTree.current = true; focusIndex.current = rows.findIndex(row => row.key === key); setFocusedKey(key); } }}
-          onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) focusInTree.current = false; }} style={{ height: totalHeight, position: "relative" }}>
+          onFocus={event => { const key = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]")?.dataset.rowKey; if (key) { setFocusInTree(true); focusIndex.current = rows.findIndex(row => row.key === key); setFocusedKey(key); } }}
+          onBlur={event => {
+            const tree = event.currentTarget;
+            if (event.relatedTarget) {
+              if (!tree.contains(event.relatedTarget as Node)) setFocusInTree(false);
+            } else queueMicrotask(() => {
+              if (tree.isConnected && !tree.contains(tree.ownerDocument.activeElement)) setFocusInTree(false);
+            });
+          }} style={{ height: totalHeight, position: "relative" }}>
           {renderedRows.map(({ row, top, height, shortcutTarget, showsChildren, location }) => {
             const revealed = rowExpanded(row) || showsChildren;
             const projectHeading = row.key === `project:${enabledProject}`;
-            return <div key={row.key} data-row-key={row.key} ref={element => { if (element) rowElements.current.set(row.key, element); else rowElements.current.delete(row.key); }} className="wt-positioned" data-wt-pinned={row.kind === "thread" && row.pinned ? "" : undefined} data-wt-smart-view={row.kind === "thread" && row.smart ? row.folder.slice(6) : undefined} style={{ top, height }}>
-            {row.kind === "heading" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`${rowExpanded(row) ? "Collapse" : "Expand"} ${row.label}`} className={`wt-heading wt-depth-${row.depth}${projectHeading ? " wt-project-heading" : ""}`} style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
+            return <div key={row.key} data-row-key={row.key} ref={element => { if (element) rowElements.current.set(row.key, element); else rowElements.current.delete(row.key); }} className="wt-positioned" data-wt-pinned={row.kind === "thread" && row.pinned ? "" : undefined} data-wt-smart-view={row.kind === "thread" && row.smart ? row.folder.slice(6) : undefined} style={{ top, height, "--wt-row-inset": `${8 + row.depth * 12}px` } as CSSProperties}>
+            {row.kind === "heading" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`${rowExpanded(row) ? "Collapse" : "Expand"} ${row.label}`} className={`wt-heading wt-depth-${row.depth}${projectHeading ? " wt-project-heading" : ""}`} role="treeitem" aria-level={row.depth + 1}
               aria-expanded={revealed} title={!rowExpanded(row) && showsChildren ? "Active or opened threads remain visible while collapsed." : row.subtitle}
               onClick={() => toggleRow(row)}>
               <Icon name={rowExpanded(row) ? "ChevronDown" : "ChevronRight"} className="size-3.5 shrink-0" />
@@ -661,14 +706,15 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
               <span className="wt-heading-label">{row.label}</span>{projectHeading ? null : <span className="wt-count">{row.count}</span>}
             </button> : row.kind === "folder" ? renderFolder(row, showsChildren)
               : row.kind === "more" ? <button data-wt-primary tabIndex={row.key === focusKey ? 0 : -1} aria-label={`Show more threads in ${row.label}`}
-                className="wt-heading wt-show-more" style={{ paddingLeft: 8 + row.depth * 12 }} role="treeitem" aria-level={row.depth + 1}
+                className="wt-heading wt-show-more" role="treeitem" aria-level={row.depth + 1}
                 onClick={() => {
                   pageFocus.current = row.nextThreadKey;
                   setRepositoryLimits(old => ({ ...old, [row.folderId]: (old[row.folderId] ?? REPOSITORY_PAGE_SIZE) + REPOSITORY_PAGE_SIZE }));
                 }}>Show more</button>
               : <ThreadRow tabIndex={row.key === focusKey ? 0 : -1} onMove={node => openMove({ kind: "thread", node })} node={row.node} depth={row.depth} location={location} shortcutTarget={shortcutTarget}
                 enhanced={row.node.thread.projectId === enabledProject} drag={row.node.thread.projectId === enabledProject && !row.pinned ? threadDrag(row) : {}} restore={row.node.thread.projectId === enabledProject && preferences.threadFolders[row.node.thread.id] ? () => locateThread(row.node.thread.id) : undefined}
-                descendantWork={(smart.summaries.get(row.node.thread.id)?.running ?? 0) > 0}
+                 descendantWork={(smart.summaries.get(row.node.thread.id)?.running ?? 0) > 0}
+                 descendantNeedsInput={row.folder === "smart:recent" ? (row.summary?.needsInput ?? 0) - Number(row.node.thread.hasPendingInteraction) : 0}
                 compact={row.compact} expanded={revealed} branchCollapsed={collapsed.has(row.key)} toggle={() => toggleRow(row)} active={!row.compact && props.activeThreadId === row.node.thread.id}
                 onNavigate={props.onNavigate} repositories={repositories} onAssign={assign}
                 onPath={node => { setPathNode(node); setPath(node.repository?.path ?? node.thread.environment?.path ?? ""); setAssignmentError(null); }} />}
@@ -688,9 +734,9 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
           else setPreferences(old => ({ ...old, folderParents: Object.fromEntries(Object.entries(old.folderParents).filter(([id]) => id !== moveDialog.node.id)) }));
           setMoveDialog(null);
         }}>
-          <label>Destination folder<select autoFocus aria-label="Destination folder" value={destination} onChange={event => setDestination(event.target.value)}>
-            <option value="">{moveDialog?.kind === "thread" ? "Automatic folder" : "Project root"}</option>
-            {moveCandidates.map(folder => <option key={folder.id} value={folder.id}>{folderLabel(folder)}</option>)}
+           <label>Destination folder<select autoFocus aria-label="Destination folder" value={destination} onChange={event => setDestination(event.target.value)}>
+             <option value="">{moveDialog?.kind === "thread" ? "Automatic folder" : "Top level"}</option>
+             {moveCandidates.map(folder => <option key={folder.id} value={folder.id}>{movePaths.get(folder.id)!.map(moveSegmentLabel).join(" / ")}</option>)}
           </select></label>
           <div className="wt-dialog-buttons"><Button type="button" variant="ghost" onClick={() => setMoveDialog(null)}>Cancel</Button><Button type="submit" disabled={!!destination && !moveCandidates.some(folder => folder.id === destination)}>Move</Button></div>
         </form>

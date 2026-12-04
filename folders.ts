@@ -72,11 +72,11 @@ export function flattenFolders(roots: readonly FolderNode[]): FolderNode[] {
   return roots.flatMap(node => [node, ...flattenFolders(node.children)]);
 }
 
-export function searchFolderTree(folders: readonly FolderNode[], query: string): FolderNode[] {
+export function searchFolderTree(folders: readonly FolderNode[], query: string, displayLabel: (folder: FolderNode) => string): FolderNode[] {
   return folders.flatMap(folder => {
-    const children = searchFolderTree(folder.children, query);
+    const children = searchFolderTree(folder.children, query, displayLabel);
     let count = 0;
-    const repositoryMatches = folder.repository?.label.toLowerCase().includes(query);
+    const repositoryMatches = folder.repository && [folder.repository.label, displayLabel(folder)].some(label => label.toLowerCase().includes(query));
     function searchThreads(nodes: readonly ThreadNode[]): ThreadNode[] {
       return nodes.flatMap(node => {
         const children = searchThreads(node.children);
