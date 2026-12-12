@@ -9,7 +9,11 @@ Choose the repository this thread edits. Linked worktrees share their repository
 
 Use `bb thread-house clear` to remove the assignment and restore automatic discovery from the environment or parent thread.
 
-The plugin must be enabled for this thread's Project in Settings → Installed plugins → Thread House → Enabled Project. Commands reject other Projects.
+**Threads** shows the conversation tree. **Folders** counts threads by their own last update within **Updated**. **Active** shows ongoing work across Projects. Local Git clones share their verified source folder. When a checkout disappears, its last confirmed repository can be reused for the same environment, host and path. A folder inferred from an ancestor is a display hint and does not change repository metadata.
+
+## Manage folders
+
+Choose **Folders → Manage folders** to edit the layout and repository assignments. Choose **Back to Folders** to return. The following controls apply in the editor.
 
 Collapsing a folder also collapses its nested folders. Reopening the parent leaves those folders collapsed. Busy threads and threads with unread activity or a host-reported BB status indicator remain visible with their parent paths. Quiet branches stay hidden. The disclosure arrow points right on a collapsed folder even when retained rows are visible. Expanding a visible nested folder also expands its path. A collapsed parent thread keeps its children hidden unless a child is currently opened. When work and attention clear, retained rows disappear without reopening the folder. The **Updated** filter still applies.
 

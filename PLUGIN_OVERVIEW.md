@@ -1,5 +1,11 @@
-Thread House groups the enabled BB Project's sidebar by Git repository, preserving parent and child threads. Select Enabled Project in the plugin settings. Other Projects use a plain thread list, without repository probes or assignments. The sidebar renderer itself is global in BB.
+Select Enabled Project in the Thread House settings. Browse the conversation tree in Threads or switch to Folders to see the same threads organized by repository. Updated counts each thread by its own last update. Active shows work in progress across Projects regardless of the period. Search by title, folder, checkout path or provider.
 
+Only the enabled Project uses repository discovery and assignments. Verified local clones share their source folder. If a checkout disappears, Thread House remembers its last confirmed repository for that environment, host and path. For older missing checkouts, a tooltip identifies the parent used to infer a folder. Manual placements take priority.
+
+## Manage folders
+
+Choose Folders → Manage folders to open the full editor. Use Back to Folders to return to the three views.
+## Find recent work in the editor
 Create virtual folders with New folder, nest folders by dropping onto their center, and reorder them by dropping at the top or bottom edge. Every folder has a menu and a right-click menu for Pin folder, Sort by, and folder management. No folders are pinned automatically.
 Collapsing a folder also collapses its nested folders. If a nested folder remains visible on the path to an opened or active thread, expanding that folder also expands its path. Empty folders keep their actions but have no disclosure arrow.
 Drag threads by the Drag to organize handle to reorder siblings or organize a task and its children in a folder. Agents started later follow their parent's folder. Threads and folders that appear after a manual order are shown above it, newest first. Text keeps BB split drag. Checkout paths and repository metadata stay intact. Automatic folder and Restore thread locations undo manual thread placement, including after clone merging.
@@ -19,4 +25,4 @@ For threads running from a workspace root, assign their repository through the r
 
 ## Requirements
 
-BB 0.46.0 with Plugin SDK 0.6.37, and Git on each environment's machine. Sidebar and host entry APIs are experimental. This view shows non-archived threads and uses plugin-owned virtual folders rather than BB custom sections. Choose the original Thread list in Settings to return to that view.
+BB 0.52.0 or later with Plugin SDK 0.6.255 or later, and Git on each environment's machine. Sidebar and host entry APIs are experimental. This view shows non-archived threads and uses plugin-owned virtual folders rather than BB custom sections. Choose the original Thread list in Settings to return to that view.

@@ -10,6 +10,17 @@ export default async function plugin(bb: BbPluginApi) {
   settings.onChange(next => { enabledProject = next.project; discovery.invalidate(); });
   bb.agents.configure(context => ({ tools: [], skills: context.project.id === enabledProject ? ["thread-house"] : [] }));
   const host = bb.hosts.experimental_client({ contract: hostContract });
+  const db = bb.storage.database();
+  bb.storage.migrate(db, [`CREATE TABLE checkout_history (
+    project TEXT NOT NULL, environment TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL,
+    repository TEXT NOT NULL, PRIMARY KEY (project, environment)
+  )`]);
+  const lookup = db.prepare<[string, string], { host: string; path: string; repository: string }>(
+    "SELECT host, path, repository FROM checkout_history WHERE project = ? AND environment = ?");
+  const save = db.prepare(`INSERT INTO checkout_history (project, environment, host, path, repository)
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(project, environment) DO UPDATE SET
+    host = excluded.host, path = excluded.path, repository = excluded.repository
+    WHERE host <> excluded.host OR path <> excluded.path OR repository <> excluded.repository`);
   let activeReads = 0;
   const waitingReads: (() => void)[] = [];
   async function read<T>(operation: string, run: () => Promise<T>): Promise<T> {
@@ -39,8 +50,16 @@ export default async function plugin(bb: BbPluginApi) {
       const env = await getEnvironment(environmentId);
       if (env.projectId !== project) return null;
       if (!env.path) return { environmentId, repository: null, error: null };
-      const { repository, error, missing } = await discovery.resolve(env.hostId, env.path, signal);
-      return { environmentId, repository, error: missing ? null : error };
+      const { repository, error, missing, current } = await discovery.resolve(env.hostId, env.path, signal);
+      // Only a missing checkout may reuse a previous result. A real non-Git folder stays unassigned.
+      if (missing) {
+        const saved = lookup.get(project, environmentId);
+        const previous = saved?.host === env.hostId && saved.path === env.path
+          ? repositorySchema.parse(JSON.parse(saved.repository)) : null;
+        return { environmentId, repository: previous, error: null, missing: true };
+      }
+      if (repository && !error && current()) save.run(project, environmentId, env.hostId, env.path, JSON.stringify(repository));
+      return { environmentId, repository, error };
     } catch (cause) {
       if (signal?.aborted) throw cause;
       return { environmentId, repository: null, error: cause instanceof Error ? cause.message : String(cause) };
@@ -97,6 +116,15 @@ export default async function plugin(bb: BbPluginApi) {
       threadId: row.threadId, repository: row.resolved ?? liveRepositories.get(row.repository.id) ?? row.repository,
     }] : []);
     return { environments: environments.filter(row => row !== null), assignments };
+  }
+  // A short-lived checkout can disappear before anyone opens the sidebar.
+  for (const event of ["thread.created", "thread.active"] as const) {
+    bb.events.on(event, async ({ thread }) => {
+      const { projectId, environmentId } = thread;
+      if (projectId !== enabledProject || !environmentId || lookup.get(projectId, environmentId)) return;
+      const { environments } = await state([], [environmentId]);
+      if (environments[0]?.repository) bb.realtime.publish("changed", { environmentId });
+    });
   }
   async function assign(threadId: string, path: string | null, signal?: AbortSignal) {
     const thread = await bb.sdk.threads.get({ threadId, signal });

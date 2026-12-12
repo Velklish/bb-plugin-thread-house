@@ -4,7 +4,7 @@ import { act, fireEvent, waitFor } from "@testing-library/react";
 import { JSDOM } from "jsdom";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
-import app, { ThreadHouseList } from "./app";
+import app, { FolderEditor } from "./app";
 import { DAY, repository, thread } from "./test-fixtures";
 import type { RepositoryState } from "./contracts";
 import { STORAGE_KEY } from "./preferences";
@@ -23,7 +23,7 @@ async function mount(stateProvider?: () => RepositoryState | Promise<RepositoryS
   sidebarRowStatuses?: Record<string, PluginSidebarThreadRowStatus>) {
   const pluginApp = await loadPluginApp(async () => app);
   const now = Date.now();
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId, activeProjectId: "workspace", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot({ ...pluginApp.threadLists[0], component: FolderEditor }, { activeThreadId, activeProjectId: "workspace", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "workspace", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: threads ?? [thread("parent", { updatedAt: now - 10 * DAY }), thread("child", { updatedAt: now, parentThreadId: "parent" }), thread("old", { updatedAt: now - 10 * DAY })] },
     rpc: { state: stateProvider ?? (() => ({ environments: [{ environmentId: "env", repository, error: null }], assignments: [] })) },
@@ -158,7 +158,7 @@ it("keeps attention and plugin status alongside work in descendants", async () =
 it("keeps other projects in a plain list and excludes them from repository RPC", async () => {
   const calls: unknown[] = [];
   const pluginApp = await loadPluginApp(async () => app);
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "outside", activeProjectId: "outside", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot({ ...pluginApp.threadLists[0], component: FolderEditor }, { activeThreadId: "outside", activeProjectId: "outside", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "Selected", isPersonal: false, href: "/", settingsHref: "/" }, { id: "outside", name: "Other", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: [thread("selected"), thread("outside", { projectId: "outside", updatedAt: Date.now() - 30 * DAY, environment: { ...thread("outside").environment!, id: "outside-env", path: "/other/repo", branchName: "main" } })] },
     rpc: { state: input => { calls.push(input); return { environments: [{ environmentId: "env", repository, error: null }], assignments: [] }; } },
@@ -171,7 +171,7 @@ it("keeps other projects in a plain list and excludes them from repository RPC",
 });
 it("renders a plain list without repository RPC when no project is enabled", async () => {
   const pluginApp = await loadPluginApp(async () => app);
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "one", activeProjectId: "workspace", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "one", activeProjectId: "workspace", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "Project", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: [thread("one")] },
     rpc: { state: () => { throw new Error("Repository RPC must not run"); } },
   });
@@ -245,7 +245,7 @@ it("updates the opened session in a collapsed folder when navigation changes", a
   localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ smartExpanded: [], collapsed }));
   const slot = await mount(undefined, [thread("first"), thread("second"), thread("quiet")], {}, "first");
   expect(slot.getByText("first")).toBeTruthy(); expect(slot.queryByText("second")).toBeNull();
-  slot.lifecycle.rerender(<ThreadHouseList activeThreadId="second" activeProjectId="workspace" isCompactViewport={false} searchQuery="" onNavigate={vi.fn()} />);
+  slot.lifecycle.rerender(<FolderEditor activeThreadId="second" activeProjectId="workspace" isCompactViewport={false} experimental_scrollElement={document.createElement("div")} onNavigate={vi.fn()} />);
   expect(slot.getByText("second").closest("a")!.getAttribute("aria-current")).toBe("page");
   expect(slot.queryByText("first")).toBeNull(); expect(slot.queryByText("quiet")).toBeNull();
   expect(preferences().collapsed).toEqual(collapsed);
@@ -253,7 +253,7 @@ it("updates the opened session in a collapsed folder when navigation changes", a
 it.each([false, true])("keeps the opened session visible in another collapsed plain Project with isHidden=%s", async isHidden => {
   localStorage.setItem(`${STORAGE_KEY}:workspace`, JSON.stringify({ collapsed: ["project:outside"] }));
   const pluginApp = await loadPluginApp(async () => app);
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "opened", activeProjectId: "outside", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot({ ...pluginApp.threadLists[0], component: FolderEditor }, { activeThreadId: "opened", activeProjectId: "outside", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "outside", name: "Other", isPersonal: false, href: "/", settingsHref: "/" }],
       threads: [thread("opened", { projectId: "outside", isHidden }), thread("quiet", { projectId: "outside" })] },
@@ -859,10 +859,10 @@ it("keeps a filtered parent in its own repository as a full row", async () => {
 });
 it.each(["workspace", "personal"])("omits machine names from %s thread rows", async projectId => {
   const pluginApp = await loadPluginApp(async () => app);
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "task", activeProjectId: projectId, isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot({ ...pluginApp.threadLists[0], component: FolderEditor }, { activeThreadId: "task", activeProjectId: projectId, isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: projectId, name: projectId, isPersonal: projectId === "personal", href: "/", settingsHref: "/" }], sections: [],
-      threads: [thread("task", { projectId, host: { id: "host", name: "MacBook Pro — Павел" }, environment: projectId === "personal" ? null : thread("task").environment })] },
+      threads: [thread("task", { projectId, host: { id: "host", experimental_icon: "Laptop", name: "MacBook Pro — Павел" }, environment: projectId === "personal" ? null : thread("task").environment })] },
     rpc: { state: () => ({ environments: [{ environmentId: "env", repository, error: null }], assignments: [] }) },
   });
   cleanup.push(() => slot.lifecycle.unmount());
@@ -885,11 +885,11 @@ it("shows each thread's branch and gives main, master and detached checkouts sin
 it.each([false, true])("searches the default project checkout as Project root (lookup fails: %s)", async fail => {
   const remote = { ...repository, id: "other-host:sample-app/.git", hostId: "remote" };
   const first = thread("local");
-  const second = thread("remote", { host: { id: "remote", name: "Remote" }, environment: { ...first.environment!, id: "remote-env" } });
+  const second = thread("remote", { host: { id: "remote", experimental_icon: "Server", name: "Remote" }, environment: { ...first.environment!, id: "remote-env" } });
   let release!: () => void;
   const lookup = new Promise<void>(resolve => { release = resolve; });
   const pluginApp = await loadPluginApp(async () => app);
-  const slot = renderSlot(pluginApp.threadLists[0], { activeThreadId: "local", activeProjectId: "workspace", isCompactViewport: false, searchQuery: "", onNavigate: vi.fn() }, {
+  const slot = renderSlot({ ...pluginApp.threadLists[0], component: FolderEditor }, { activeThreadId: "local", activeProjectId: "workspace", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate: vi.fn() }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "workspace", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: [first, second] },
     sdk: { projects: { get: async () => {
@@ -1095,7 +1095,7 @@ it("uses checkout paths to distinguish same-named repository destinations", asyn
 it("names hosts when folder destinations have the same checkout path", async () => {
   const remote = { ...repository, id: "remote", hostId: "remote" };
   const first = thread("parent");
-  const second = thread("other", { host: { id: "remote", name: "Remote machine" }, environment: { ...first.environment!, id: "remote" } });
+  const second = thread("other", { host: { id: "remote", experimental_icon: "Server", name: "Remote machine" }, environment: { ...first.environment!, id: "remote" } });
   const slot = await mount(() => ({ environments: [
     { environmentId: "env", repository, error: null }, { environmentId: "remote", repository: remote, error: null },
   ], assignments: [] }), [first, second]);

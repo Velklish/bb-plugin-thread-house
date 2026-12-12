@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { realpath, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { z } from "zod";
 import type { probeSchema } from "./contracts";
@@ -23,7 +24,22 @@ export function normalizeOrigin(value: string): string | undefined {
     return path ? `${host}/${path}` : undefined;
   } catch { return; }
 }
-export async function probeRepository(path: string, signal?: AbortSignal): Promise<z.infer<typeof probeSchema>> {
+// Read local Git metadata only. Never fetch, expand URL rewrites or return an origin URL.
+function localOrigin(root: string, value: string) {
+  if (/^file:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      if (url.hostname) return;
+      value = fileURLToPath(url);
+    } catch { return; }
+  }
+  if (/^[\\/]{2}/.test(value)) return;
+  if (isAbsolute(value)) return value;
+  if (/^\.\.?[\\/]/.test(value)) return resolve(root, value);
+}
+
+type Probe = z.infer<typeof probeSchema>;
+async function inspect(path: string, signal?: AbortSignal): Promise<Probe & { next?: string }> {
   const empty = { path, root: null, commonDir: null, error: null };
   if (!isAbsolute(path)) return { ...empty, error: "Repository path must be absolute." };
   try {
@@ -34,14 +50,16 @@ export async function probeRepository(path: string, signal?: AbortSignal): Promi
     }));
     const commonName = basename(commonDir);
     const label = commonName === ".git" ? basename(dirname(commonDir)) : commonName.replace(/\.git$/, "");
-    let origin: string | undefined;
+    let origin: string | undefined, next: string | undefined;
     try {
       const result = await run("git", ["--git-dir", commonDir, "config", "--get", "remote.origin.url"], options);
-      origin = normalizeOrigin(result.stdout.trim());
+      const value = result.stdout.trim();
+      origin = normalizeOrigin(value);
+      if (!origin) next = localOrigin(root, value);
     } catch (cause) {
       if (signal?.aborted || (cause as { code?: number }).code !== 1) throw cause;
     }
-    return { path, root, commonDir, label, ...(origin ? { origin } : {}), error: null };
+    return { path, root, commonDir, label, ...(origin ? { origin } : {}), next, error: null };
   } catch (cause) {
     if (signal?.aborted) throw cause;
     const error = cause as Error & { stderr?: string; killed?: boolean };
@@ -53,4 +71,26 @@ export async function probeRepository(path: string, signal?: AbortSignal): Promi
     }
     return { ...empty, error: error.stderr?.trim() || error.message };
   }
+}
+
+export async function probeRepository(path: string, signal?: AbortSignal): Promise<Probe> {
+  const { next, ...checkout } = await inspect(path, signal);
+  if (!checkout.commonDir || !next) return checkout;
+  const seen = new Set([checkout.commonDir]);
+  let current = next;
+  while (seen.size < 16) {
+    signal?.throwIfAborted();
+    const root = await realpath(basename(current) === ".git" ? dirname(current) : current).catch(() => null);
+    if (!root) break;
+    const source = await inspect(root, signal);
+    // A vanished origin or a plain subdirectory must never resolve to the enclosing repository.
+    if (source.root !== root || !source.commonDir || !source.label || seen.has(source.commonDir)) break;
+    if (!source.next) {
+      checkout.cloneOf = { root, commonDir: source.commonDir, label: source.label };
+      break;
+    }
+    seen.add(source.commonDir);
+    current = source.next;
+  }
+  return checkout;
 }

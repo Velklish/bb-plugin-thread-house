@@ -1,4 +1,4 @@
-import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
+import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
 import { hostContract } from "./contracts";
 import { probeRepository } from "./git";
 

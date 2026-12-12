@@ -16,8 +16,9 @@ export function thread(id: string, overrides: Partial<PluginSidebarThread> = {})
     indicator: "none", indicatorLabel: null, isUnread: false, isPinned: false,
     pinnedAt: null, pinSortKey: null, isArchived: false, archivedAt: null,
     href: `/projects/workspace/threads/${id}`, isHidden: false,
+    experimental_workEnvironmentIds: [], experimental_statusChangedAt: NOW,
     environment: { id: "env", name: null, branchName: "main", path: "/work/sample-app", isWorktree: false, providerId: null, workspaceDisplayKind: null },
-    host: { id: "host", name: "Mac" }, createdAt: NOW - DAY, updatedAt: NOW,
+    host: { id: "host", name: "Mac", experimental_icon: "Laptop" }, createdAt: NOW - DAY, updatedAt: NOW,
     lastReadAt: null, latestAttentionAt: NOW, ...overrides,
   };
 }

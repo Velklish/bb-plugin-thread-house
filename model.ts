@@ -1,13 +1,52 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { Repository } from "./contracts";
 
 export type Period = "1" | "3" | "7" | "all";
-export interface Repository {
-  id: string;
-  hostId: string;
-  label: string;
-  path: string;
-  origin?: string;
+export type { Repository };
+
+export interface Locations {
+  environments: ReadonlyMap<string, Repository | null>;
+  assignments: ReadonlyMap<string, Repository>;
+  missing?: ReadonlySet<string>;
 }
+
+// Use the same placements in the sidebar and the editor. Only confirmed data can be an ancestor source.
+export function threadRepositories(threads: ReadonlyMap<string, PluginSidebarThread>, data: Locations) {
+  const confirmed = new Map<string, Repository>();
+  const inferred = new Map<string, { parent: PluginSidebarThread; repo: Repository }>();
+  const resolved = new Set<string>();
+  function resolve(t: PluginSidebarThread): Repository | undefined {
+    if (resolved.has(t.id)) return confirmed.get(t.id);
+    resolved.add(t.id);
+    const env = t.environment?.id;
+    const parent = t.parentThreadId ? threads.get(t.parentThreadId) : undefined;
+    const repo = data.assignments.get(t.id)
+      ?? (env && parent?.environment?.id === env ? resolve(parent) : undefined)
+      ?? (env ? data.environments.get(env) : undefined);
+    if (repo) confirmed.set(t.id, repo);
+    return repo ?? undefined;
+  }
+  for (const t of threads.values()) resolve(t);
+  for (const t of threads.values()) {
+    const env = t.environment?.id;
+    if (confirmed.has(t.id) || (env && !data.missing?.has(env))) continue;
+    const visited = new Set([t.id]);
+    let id = t.parentThreadId;
+    while (id && !visited.has(id)) {
+      visited.add(id);
+      const parent = threads.get(id);
+      if (!parent || parent.projectId !== t.projectId || (t.host?.id && parent.host?.id && t.host.id !== parent.host.id)) break;
+      const repo = confirmed.get(id);
+      if (repo) {
+        if (!t.host?.id || t.host.id === repo.hostId) inferred.set(t.id, { parent, repo });
+        break;
+      }
+      id = parent.parentThreadId;
+    }
+  }
+  return { confirmed, inferred };
+}
+
 export interface ThreadNode {
   thread: PluginSidebarThread;
   repository: Repository | null;
@@ -39,22 +78,27 @@ export function groupedRepository(repository: Repository | null, links: Readonly
   return current;
 }
 
+// A worktree's checkout path can be unrelated to the name of its source folder.
+export function repositoryPath(repository: Repository) {
+  const prefix = `${repository.hostId}:`;
+  const path = repository.id.startsWith(prefix) ? repository.id.slice(prefix.length) : repository.path;
+  return path.replace(/[\\/]\.git$/, "");
+}
+
 export function repositoryLinks(repositories: readonly Repository[], overrides: ReadonlyMap<string, Repository> = new Map()): Map<string, Repository> {
+  const links = new Map(overrides);
   const origins = new Map<string, Repository[]>();
   for (const repository of repositories) {
+    if (repository.cloneOf?.hostId === repository.hostId && !overrides.has(repository.id)) {
+      links.set(repository.id, repository.cloneOf);
+    }
     if (!repository.origin) continue;
     const key = JSON.stringify([repository.hostId, repository.origin]);
     const clones = origins.get(key) ?? []; clones.push(repository); origins.set(key, clones);
   }
-  const links = new Map(overrides);
-  const repositoryPathLength = (repository: Repository) => {
-    const prefix = `${repository.hostId}:`;
-    const path = repository.id.startsWith(prefix) ? repository.id.slice(prefix.length) : repository.path;
-    return path.replace(/[\\/]\.git$/, "").length;
-  };
   for (const clones of origins.values()) {
     const label = clones[0].origin!.split("/").at(-1)!;
-    clones.sort((a, b) => Number(b.label === label) - Number(a.label === label) || repositoryPathLength(a) - repositoryPathLength(b) || a.id.localeCompare(b.id));
+    clones.sort((a, b) => Number(b.label === label) - Number(a.label === label) || repositoryPath(a).length - repositoryPath(b).length || a.id.localeCompare(b.id));
     const selected = clones.flatMap(clone => {
       const override = overrides.get(clone.id);
       if (!override || override.id === clone.id) return [];

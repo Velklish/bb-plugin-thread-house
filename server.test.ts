@@ -111,7 +111,7 @@ describe("repository assignments", () => {
       experimental_callHostRpc: async () => [{ path: "/missing", root: null, commonDir: null, error: "missing path", missing: true }],
     });
     await plugin(host.bb); disposals.push(() => host.harness.lifecycle.dispose());
-    expect(await host.harness.behavior.callRpc("state", { threadIds: ["t"], environmentIds: ["env"] })).toEqual({ environments: [{ environmentId: "env", repository: null, error: null }], assignments: [{ threadId: "t", repository }] });
+    expect(await host.harness.behavior.callRpc("state", { threadIds: ["t"], environmentIds: ["env"] })).toEqual({ environments: [{ environmentId: "env", repository: null, error: null, missing: true }], assignments: [{ threadId: "t", repository }] });
     await expect(host.harness.behavior.callRpc("assign", { threadId: "t", path: "/missing" })).rejects.toThrow("missing path");
   });
   it("reports other environment probe errors", async () => {

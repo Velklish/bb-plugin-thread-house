@@ -4,10 +4,10 @@ import type { ComponentProps } from "react";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { JSDOM } from "jsdom";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import app from "./app";
+import app, { FolderEditor } from "./app";
 import { repository, thread } from "./test-fixtures";
 
-// SDK 0.6.37's menu fake does not implement choices. Drive the public action contract through a choice adapter.
+// The SDK menu fake does not implement choices. Drive the public action contract through a choice adapter.
 vi.mock("@get-bb/plugin-sdk/app", async original => {
   const sdk = await original<typeof import("@get-bb/plugin-sdk/app")>();
   return { ...sdk, experimental_ThreadActionsMenu: ({ inline }: ComponentProps<typeof sdk.experimental_ThreadActionsMenu>) => <div>
@@ -24,7 +24,7 @@ it("keeps assignment errors with Edit path instead of retrying repository discov
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   let attempts = 0;
   const loaded = await loadPluginApp(async () => app);
-  const slot = renderSlot(loaded.threadLists[0], { activeThreadId: "parent", activeProjectId: "workspace", isCompactViewport: false, searchQuery: "", onNavigate() {} }, {
+  const slot = renderSlot({ ...loaded.threadLists[0], component: FolderEditor }, { activeThreadId: "parent", activeProjectId: "workspace", isCompactViewport: false, experimental_scrollElement: document.createElement("div"), onNavigate() {} }, {
     settings: { project: "workspace" },
     sidebarThreads: { status: "ready", projects: [{ id: "workspace", name: "workspace", isPersonal: false, href: "/", settingsHref: "/" }], sections: [], threads: [thread("parent")] },
     rpc: { state: () => ({ environments: [{ environmentId: "env", repository, error: null }], assignments: [] }), assign: () => {

@@ -1,15 +1,15 @@
 # Thread House
 
-**Make room for every agent.** Repository folders, nested threads, and smart views for your BB Project.
+**Find a conversation, browse a repository, or see who is working in BB.**
 
-Thread House turns a busy sidebar into a place you can navigate. Group threads by Git repository, keep child agents beneath their parent, and organize work with virtual folders and drag and drop. **Needs input** and **Recent** bring active work into view.
+Use **Threads** for the conversation tree, **Folders** for repository and virtual folders, and **Active** for ongoing work across Projects. Each view opens threads in the same sidebar.
 
 ## Install and enable
 
-Requires BB 0.46.0 or later and Plugin SDK 0.6.37 compatibility.
+Requires BB 0.52.0 or later with Plugin SDK 0.6.255 or later.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.4
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.5
 ```
 
 Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
@@ -18,7 +18,17 @@ BB installs plugins on the server. Its sidebar replacement is global: Thread Hou
 
 Choose the sidebar provider under **Settings → Appearance → Sidebar** if another thread-list plugin is active.
 
-## Find and organize work
+## Browse threads
+
+- **Threads** keeps agents beneath their parent. **Folders** uses the same rows and indentation, with each thread in one folder. Switch between views to find the open thread in context.
+- **Updated** filters both views by each thread's own last update. A folder count includes matching threads in nested folders. Older parents, pins and ongoing work can remain visible for context without adding to the count.
+- **Active** lists individual threads with ongoing work across Projects regardless of **Updated**. **Show in Threads** opens the conversation tree at that thread.
+- Search by title, folder, path or provider. Search in **Active** stays within ongoing work. Press **Escape** to clear the search. This client remembers the selected view and period for the Project.
+- Local clones with a verified Git source share its folder, including clones of other local clones. The original checkout path stays available on the thread. Git discovery runs locally without fetching.
+
+## Manage folders
+
+Choose **Folders → Manage folders** (the three dots) for the full editor, including **Pinned**, **Needs input**, **Recent**, drag and drop and repository assignments. Choose **Back to Folders** to return. The following controls apply in the editor.
 
 - Git repositories and worktrees are detected from each thread's environment, on the machine that owns it.
 - Worktrees that share a Git common directory use the same automatic repository folder. The folder label comes from the shared Git directory; assignments resolve to the actual checkout path.
@@ -54,7 +64,7 @@ bb thread-house clear --thread thr_example --json
 
 `clear` removes only this plugin's `repository` assignment. Commands reject threads outside the enabled Project. Git failures are displayed rather than silently treated as empty repositories.
 
-An environment whose checkout directory no longer exists is shown without an automatically detected repository. Explicit repository assignments remain available and use another discovered checkout of the same repository when possible. Choosing a missing path still reports an error.
+Thread House remembers Git-confirmed repositories for each Project and environment. If a checkout disappears, a saved result is used only for the same host and path. For older missing checkouts without a saved result, the nearest known ancestor can provide a folder. The thread tooltip identifies that ancestor. Inferred folders are never saved as repository assignments. Existing non-Git directories do not trigger inference. Explicit assignments and manual folder placements take priority. Choosing a missing path still reports an error.
 
 Repository discovery limits concurrent SDK and host reads to eight across sidebar requests. Temporary network failures retry up to three attempts per load, with 250 ms and 750 ms delays. Previously loaded repository folders remain visible during failures. After the final attempt, **Retry** starts a fresh load. The toolbar shows refresh progress and disables duplicate manual requests. Events arriving during a load are combined into one subsequent load; reconnecting clients resume automatically. Threads remain navigable while repository discovery loads.
 
@@ -78,7 +88,9 @@ Release commits include the generated `dist/` artifacts. BB also builds from sou
 
 ### Architecture
 
+- `sidebar.ts` organizes the three views and calculates counts. `sidebar-view.tsx` renders visible rows, and `use-locations.ts` loads repository data in batches.
+- `model.ts` shares repository resolution and ancestor inference between the sidebar and the editor.
 - `repository-discovery.ts` owns probe sharing, cache lifetime, invalidation, and repository identity; `server.ts` connects it to BB host RPC and project-scoped assignments.
 - `use-repository-data.ts` owns one active client load, queued refreshes, retries, reconnection, and retention of the last readable repository state.
 - `use-layout-preferences.ts` owns persistence, cross-window adoption, and one-step layout Undo. `preferences.ts` and `folders.ts` define placement, inheritance, ordering, and valid folder moves.
-- `app.tsx` composes these modules with BB thread actions, the virtual tree, keyboard focus, and dialogs. Tests exercise the RPC and rendered sidebar contracts, including delayed responses and storage events.
+- `app.tsx` switches between the sidebar and the editor and composes these modules with BB thread actions, the virtual tree, keyboard focus, and dialogs. Tests exercise the RPC and rendered sidebar contracts, including delayed responses and storage events.

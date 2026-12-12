@@ -7,18 +7,19 @@ import {
   ThreadTitle, useBbNavigate, useSdk,
   useSidebarThreadDraft, useSidebarThreadRowStatus, useSidebarThreadShortcut, useSettings,
 } from "@get-bb/plugin-sdk/app";
-import type { PluginThreadListProps, PluginThreadActionTarget, PluginThreadActionsInlineItem } from "@get-bb/plugin-sdk/app";
+import type { PluginThreadListProps, PluginThreadActionsInlineItem } from "@get-bb/plugin-sdk/app";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
-import { buildGroups, groupedRepository, repositoryLinks, type Period, type Repository, type ThreadNode } from "./model";
+import { buildGroups, groupedRepository, repositoryLinks, threadRepositories, type Period, type Repository, type ThreadNode } from "./model";
 import { FolderRow, type RowDrag } from "./folder-row";
 import { STORAGE_KEY, comparePins, effectiveFolderId, folderKey, folderScope, moveOrder, orderedTree, placeThread, siblingKey, threadFolderTarget } from "./preferences";
 import { buildFolderTree, flattenFolders, moveFolder, removeFolder, searchFolderTree, type FolderNode, type DropPosition } from "./folders";
 import { buildSmartViews, isWorkIndicator, threadIsWorking, type ActivitySummary } from "./smart-views";
 import { useLayoutPreferences } from "./use-layout-preferences";
 import { useRepositoryData } from "./use-repository-data";
+import { Sidebar } from "./sidebar-view";
 import "./styles.css";
 
 const ROW_HEIGHT = 40;
@@ -80,7 +81,6 @@ function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, desce
   const rowStatus = useSidebarThreadRowStatus(t.id);
   const assignedShortcut = useSidebarThreadShortcut(t.id);
   const shortcut = shortcutTarget ? assignedShortcut : null;
-  const target: PluginThreadActionTarget = { ...t, environment: t.environment?.id ? { id: t.environment.id, path: t.environment.path } : null };
   const inline: PluginThreadActionsInlineItem[] = enhanced ? [{
     key: "thread-house/repository", group: "thread-house", action: {
       label: "Repository", icon: "Folder", detail: node.repository?.label ?? "Unassigned",
@@ -106,7 +106,7 @@ function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, desce
   const primaryUnread = !pluginStatus && (indicator === "unread-error" || indicator === "unread-success");
   const working = threadIsWorking(t) || descendantWork || rowStatus?.tone === "running";
   const childInputLabel = descendantNeedsInput === 1 ? "1 child thread needs input" : `${descendantNeedsInput} child threads need input`;
-  return <ContextMenu thread={target} inline={inline}>
+  return <ContextMenu thread={t} inline={inline}>
     <div className={`wt-row wt-thread-row ${active ? "wt-selected" : ""} ${node.contextOnly ? "wt-context" : ""} ${compact ? "wt-compact" : ""}`}
       role="treeitem" aria-level={depth + 1} aria-expanded={node.children.length ? expanded : undefined}
       data-wt-thread-id={t.id} onDragOver={drag.onDragOver} onDragLeave={drag.onDragLeave} onDrop={drag.onDrop}>
@@ -136,17 +136,25 @@ function ThreadRow({ node, depth, location, shortcutTarget, drag, restore, desce
       </a>
       {enhanced && drag.onDragStart ? <button tabIndex={-1} className="wt-icon-button wt-menu wt-order-handle" aria-label={`Drag to organize ${t.displayTitle}`} title="Drag to organize" draggable
         onPointerDown={event => event.stopPropagation()} onDragStart={drag.onDragStart} onDragEnd={drag.onDragEnd}><span aria-hidden="true">⠿</span></button> : null}
-      <ThreadMenu thread={target} inline={inline} trigger={props => <button {...props} tabIndex={tabIndex} className={[props.className, "wt-icon-button wt-menu"].filter(Boolean).join(" ")} aria-label={`Actions for ${t.displayTitle}`}><Icon name="MoreHorizontal" className="size-4" /></button>} />
+      <ThreadMenu thread={t} inline={inline} trigger={props => <button {...props} tabIndex={tabIndex} className={[props.className, "wt-icon-button wt-menu"].filter(Boolean).join(" ")} aria-label={`Actions for ${t.displayTitle}`}><Icon name="MoreHorizontal" className="size-4" /></button>} />
     </div>
   </ContextMenu>;
 }
 
 export function ThreadHouseList(props: PluginThreadListProps) {
   const { values } = useSettings();
+  const project = typeof values?.project === "string" ? values.project : null;
+  const [editing, setEditing] = useState<string | null>(null);
+  if (!project || editing === project) return <FolderEditor {...props} onDone={() => setEditing(null)} />;
+  return <Sidebar key={project} {...props} project={project} onManage={() => setEditing(project)} />;
+}
+
+export function FolderEditor(props: PluginThreadListProps & { onDone?(): void }) {
+  const { values } = useSettings();
   const enabledProject = typeof values?.project === "string" ? values.project : null;
   return <ProjectThreadList key={enabledProject ?? "disabled"} {...props} enabledProject={enabledProject} />;
 }
-function ProjectThreadList(props: PluginThreadListProps & { enabledProject: string | null }) {
+function ProjectThreadList(props: PluginThreadListProps & { enabledProject: string | null; onDone?(): void }) {
   const { enabledProject } = props;
   const sdk = useSdk();
   const [projectRoot, setProjectRoot] = useState<{ projectId: string; hostId: string; path: string } | null | "loading" | "error">("loading");
@@ -238,6 +246,9 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   }
   const environments = new Map(state?.environments.map(e => [e.environmentId, e.repository]) ?? []);
   const assignments = new Map(state?.assignments.map(a => [a.threadId, a.repository]) ?? []);
+  const missing = new Set(state?.environments.filter(e => e.missing).map(e => e.environmentId));
+  const { inferred } = threadRepositories(new Map(visibleThreads.map(t => [t.id, t])), { environments, assignments, missing });
+  for (const [id, { repo }] of inferred) if (!placements.has(id)) assignments.set(id, repo);
   const groups = buildGroups(threads, environments, assignments, period, now, links, placements, props.activeThreadId);
   const allGroups = buildGroups(threads, environments, assignments, "all", now, links, placements, props.activeThreadId);
   const available = [...buildGroups(threads, environments, assignments, "all", now, links, undefined, props.activeThreadId), ...allGroups];
@@ -645,6 +656,9 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
   const projectLabel = projects.find(project => project.id === enabledProject)?.name ?? "this Project";
   return <div className="wt-sidebar">
     {enabledProject ? <div className="wt-toolbar">
+      {props.onDone && <button className="wt-icon-button" aria-label="Back to Folders" title="Back to Folders" onClick={props.onDone}>
+        <Icon name="ArrowLeft" className="size-4" aria-hidden />
+      </button>}
       <label className="wt-search"><Icon name="Search" className="size-3.5 shrink-0" aria-hidden />
         <input type="search" aria-label="Search threads and repositories" placeholder="Search" value={search}
           onChange={event => updateSearch(event.target.value)} onKeyDown={event => {
@@ -775,5 +789,5 @@ function ProjectThreadList(props: PluginThreadListProps & { enabledProject: stri
 }
 
 export default definePluginApp(app => {
-  app.slots.experimental_threadList({ id: "repositories", title: "Thread House", description: "Repositories, nested agents, and a last-update filter.", component: ThreadHouseList });
+  app.slots.experimental_threadList({ id: "repositories", title: "Thread House", description: "Threads, repository folders and live agent activity.", component: ThreadHouseList });
 });

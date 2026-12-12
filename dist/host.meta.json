@@ -1,12 +1,12 @@
 {
   "sdkMajor": 0,
-  "sdkVersion": "0.6.216",
+  "sdkVersion": "0.6.255",
   "artifactFormatVersion": 1,
   "pluginId": "thread-house",
-  "pluginVersion": "0.1.4",
+  "pluginVersion": "0.1.5",
   "builtWith": {
-    "bbVersion": "0.51.0",
-    "pluginSdkVersion": "0.6.216"
+    "bbVersion": "0.52.0",
+    "pluginSdkVersion": "0.6.255"
   },
-  "artifactDigest": "ca4e76fb22aa6de114b12b7c1df8a6e070f1bef1e7272ed6cae146398a5d2c98"
+  "artifactDigest": "3bcea5b97f60308028871e1721b591706894f863dde6e7fa369a0c3ae694383d"
 }
