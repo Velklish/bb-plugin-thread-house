@@ -145,7 +145,7 @@ export function ThreadHouseList(props: PluginThreadListProps) {
   const { values } = useSettings();
   const project = typeof values?.project === "string" ? values.project : null;
   const [editing, setEditing] = useState<string | null>(null);
-  if (!project || editing === project) return <FolderEditor {...props} onDone={() => setEditing(null)} />;
+  if (editing === project && project) return <FolderEditor {...props} onDone={() => setEditing(null)} />;
   return <Sidebar key={project} {...props} project={project} onManage={() => setEditing(project)} />;
 }
 

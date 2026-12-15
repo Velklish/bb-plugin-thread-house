@@ -67,6 +67,16 @@ it("counts the agents actually working once and excludes parents, pending, hidde
   expect(slot.getByText("Background")).toBeTruthy();
   expect(slot.getByText(/codex · bb-codex\/repo/)).toBeTruthy();
 });
+
+it("keeps every project in the Threads tree and separates equal repositories by project",()=>{
+  const first=thread("first",{projectId:"one",updatedAt:NOW,host:{id:"host-a",name:"Phone",experimental_icon:"Laptop"}});
+  const second=thread("second",{projectId:"two",updatedAt:NOW-DAY,host:{id:"host-b",name:"Mac",experimental_icon:"Laptop"},environment:{...thread("second").environment!,id:"other-env",path:"/work/sample-app"}});
+  const model=organize({threads:[first,second],enabled:"",opened:null,prefs:parsePreferences({}),data:{assignments:new Map(),environments:new Map()},providers:new Map(),projects:new Map([["one","One"],["two","Two"]]),statuses:new Map()});
+  expect(model.Threads.map(entry=>entry.thread?.id)).toEqual(["first","second"]);
+  expect(model.Folders.map(entry=>entry.title)).toEqual(["One","Two"]);
+  expect(model.Folders.flatMap(entry=>entry.children).map(entry=>entry.title)).toEqual(["sample-app","sample-app"]);
+  expect(model.Threads.map(entry=>[entry.project,entry.machine])).toEqual([["One","Phone"],["Two","Mac"]]);
+});
 it("reveals the current child, both ancestors once, and its repository without changing the route",async()=>{
   const {slot,ids}=await mount();
   fireEvent.click(slot.getByLabelText("Show in Threads · DEMO-42 test codex"));

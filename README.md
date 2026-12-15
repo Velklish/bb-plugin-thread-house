@@ -9,12 +9,12 @@ Use **Threads** for the conversation tree, **Folders** for repository and virtua
 Requires BB 0.52.0 or later with Plugin SDK 0.6.255 or later.
 
 ```sh
-bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.5
+bb plugin install git:https://github.com/Velklish/bb-plugin-thread-house.git@v0.1.6
 ```
 
-Open **Settings → Installed plugins → Thread House** and choose **Enabled Project**. The default is disabled. Each installation enables one Project; change the selection to move the enhanced view to another Project.
+Open **Settings → Installed plugins → Thread House** and optionally choose **Folder editor Project**. Threads, Active, and the read-only Folders view work across all visible Projects even when this setting is empty; the setting selects the Project whose repository assignments and custom folders can be edited.
 
-BB installs plugins on the server. Its sidebar replacement is global: Thread House renders the entire list, with repository folders and agent trees only for the selected Project. Other Projects retain a plain list with normal thread navigation and BB actions. Their repositories are not probed and their assignments cannot be changed by this plugin. Clearing **Enabled Project** restores a plain list for every Project.
+BB installs plugins on the server. Its sidebar replacement is global: Thread House renders the entire list, with one chronological Threads tree and project-labelled Folders groups. Repository discovery and editing remain scoped to the selected Folder editor Project; other Projects use checkout paths and metadata already present in BB without extra machine scans. Clearing the setting disables folder management but keeps navigation available.
 
 Choose the sidebar provider under **Settings → Appearance → Sidebar** if another thread-list plugin is active.
 

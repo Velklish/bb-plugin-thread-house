@@ -15,7 +15,7 @@ import "./sidebar.css";
 
 const tabs: View[] = ["Threads","Folders","Active"];
 const periods = { "1":"Last 24 hours", "3":"Last 3 days", "7":"Last 7 days", all:"All" };
-const safeView = (value: string | null) => tabs.find(tab => tab === value) ?? "Active";
+const safeView = (value: string | null, fallback: View = "Active") => tabs.find(tab => tab === value) ?? fallback;
 const empty = new Set<string>();
 
 const marks = {
@@ -72,7 +72,7 @@ function ThreadLine({row,active,tree,period,current,tabIndex,status,search,toggl
   const own=experimental_resolveThreadStatus({thread:t,hiddenThreads:[],rowStatus:status??null,hasUnsubmittedDraft:draft.hasUnsubmittedDraft});
   const waiting=t.hasPendingInteraction||t.indicator==="waiting-for-input";
   const rollup=expandable&&!open&&!waiting&&(item.waiting>0||(!item.work&&item.running>0));
-  const subtitle=[active?item.provider:null,item.folder].filter(Boolean).join(" · ");
+  const subtitle=[item.project,item.machine,active?item.provider:null,item.folder].filter(Boolean).join(" · ");
   return <ContextMenu thread={t}>
     <div className={"thp-line"+(current?" is-current":"")+(active?" is-active":"")+(search?" is-search":"")+(tree?treeLine(row):"")}
       role="treeitem" aria-level={depth+1} aria-expanded={expandable?open:undefined} data-thread={t.id}>
@@ -91,7 +91,7 @@ function ThreadLine({row,active,tree,period,current,tabIndex,status,search,toggl
         {active&&<span className="thp-signal" role="img" aria-label={item.work??"Running"}><Mark type={item.work==="Background"?"terminal":"pulse"}/></span>}
         <span className="thp-text">
           {tree?<ConversationTitle item={item}/>:<span className="thp-title"><ThreadTitle threadId={t.id}/></span>}
-          {(active||search)&&<span className="thp-sub"><span>{subtitle}</span>{active&&item.work!=="Running"&&<span className="thp-kind">{item.work}</span>}</span>}
+          {subtitle&&<span className="thp-sub"><span>{subtitle}</span>{active&&item.work!=="Running"&&<span className="thp-kind">{item.work}</span>}</span>}
         </span>
         {!active&&t.isPinned&&<Icon name="Pin" className="thp-pin"/>}
         {!active&&(rollup?<Summary item={item}/>:<Glyph indicator={waiting?"waiting-for-input":own.indicator} rowStatus={own.rowStatus} size="compact"/>)}
@@ -116,7 +116,7 @@ function FolderLine({row,period,tabIndex,toggle}: RowProps) {
   </button>;
 }
 
-export function Sidebar(props:PluginThreadListProps & {project:string; onManage():void}) {
+export function Sidebar(props:PluginThreadListProps & {project:string|null; onManage():void}) {
   const {project,activeThreadId:current,experimental_scrollElement:host}=props;
   const {threads,projects,status}=experimental_useSidebarThreads();
   const statuses=useSidebarThreadRowStatuses();
@@ -124,7 +124,7 @@ export function Sidebar(props:PluginThreadListProps & {project:string; onManage(
   const navigate=useBbNavigate();
   const prefs=useMemo(()=>readPreferences(STORAGE_KEY+":"+project),[project]);
   const key="thread-house:view:"+project;
-  const [view,setView]=useState<View>(()=>{try{return safeView(localStorage.getItem(key) ?? localStorage.getItem("thread-house-preview:view:"+project))}catch{return "Active"}});
+  const [view,setView]=useState<View>(()=>{try{return safeView(localStorage.getItem(key) ?? localStorage.getItem("thread-house-preview:view:"+project),project?"Active":"Threads")}catch{return project?"Active":"Threads"}});
   const periodKey="thread-house:period:"+project;
   const [period,setPeriod]=useState<Period>(()=>{
     try {
@@ -145,10 +145,10 @@ export function Sidebar(props:PluginThreadListProps & {project:string; onManage(
   const [viewport,setViewport]=useState({top:host.scrollTop,height:host.clientHeight||650,width:host.clientWidth});
   const [wrapped,setWrapped]=useState(new Set<string>());
   const visible=useMemo(()=>threads.filter(t=>!t.isArchived&&(!t.isHidden||t.id===current)),[threads,current]);
-  const {data,error,connected,retry}=useLocations(visible,project);
-  const model=useMemo(()=>organize({threads:visible,enabled:project,opened:current,prefs,data,statuses,
+  const {data,error,connected,retry}=useLocations(visible,project ?? "");
+  const model=useMemo(()=>organize({threads:visible,enabled:project ?? "",opened:current,prefs,data,statuses,
     projects:new Map(projects.map(p=>[p.id,p.name])),providers:new Map(providers.map(p=>[p.id,p.displayName]))}),
-    [visible,project,current,prefs,data,statuses,projects,providers]);
+     [visible,project,current,prefs,data,statuses,projects,providers]);
   const chosen=current?model.byId.get(current):null;
   const active=view==="Active";
   const tree=!active&&!query;
@@ -292,7 +292,7 @@ export function Sidebar(props:PluginThreadListProps & {project:string; onManage(
           {name}{name==="Active"&&<span className={model.Active.length?"thp-total":""} aria-live="polite">{model.Active.length}</span>}
         </button>)}
         {!active&&!query&&<div className="thp-tools">
-          {view==="Folders"&&<button className="thp-tool" aria-label="Manage folders" title="Manage folders" onClick={props.onManage}>
+          {view==="Folders"&&props.project&&<button className="thp-tool" aria-label="Manage folders" title="Manage folders" onClick={props.onManage}>
             <Icon name="MoreHorizontal"/></button>}
           <button className="thp-tool" aria-label={open.size?"Collapse all":"Expand all"} title={open.size?"Collapse all":"Expand all"} onClick={foldAll}>
             <Mark type={open.size?"collapse":"expand"}/></button>

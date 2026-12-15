@@ -1,6 +1,6 @@
-Select Enabled Project in the Thread House settings. Browse the conversation tree in Threads or switch to Folders to see the same threads organized by repository. Updated counts each thread by its own last update. Active shows work in progress across Projects regardless of the period. Search by title, folder, checkout path or provider.
+Optionally select a Folder editor Project in Thread House settings. Browse one chronological conversation tree for all visible Projects in Threads, or switch to Folders for project-labelled repository groups. Updated counts each thread by its own last update. Active shows work in progress across Projects regardless of the period. Search by title, Project, machine, folder, checkout path or provider.
 
-Only the enabled Project uses repository discovery and assignments. Verified local clones share their source folder. If a checkout disappears, Thread House remembers its last confirmed repository for that environment, host and path. For older missing checkouts, a tooltip identifies the parent used to infer a folder. Manual placements take priority.
+Only the selected Folder editor Project uses repository discovery and assignments. Other Projects remain separated by Project, host and checkout path using data already supplied by BB. Verified local clones share their source folder. If a checkout disappears, Thread House remembers its last confirmed repository for that environment, host and path. For older missing checkouts, a tooltip identifies the parent used to infer a folder. Manual placements take priority.
 
 ## Manage folders
 

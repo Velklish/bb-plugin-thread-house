@@ -53,10 +53,12 @@ export interface Entry {
   folderHint?: string;
   provider: string;
   path: string;
+  project: string;
+  machine: string;
 }
 
-function branch(key: string, title: string, path = ""): Entry {
-  return { key, title, path, children: [], updated: 0, running: 0, waiting: 0, work: null, folder: "", provider: "" };
+function branch(key: string, title: string, path = "", project = "", machine = ""): Entry {
+  return { key, title, path, children: [], updated: 0, running: 0, waiting: 0, work: null, folder: "", provider: "", project, machine };
 }
 function recent(a: Entry, b: Entry) { return b.updated - a.updated || a.key.localeCompare(b.key); }
 function order(a: Entry, b: Entry) {
@@ -154,11 +156,10 @@ interface Inputs {
 }
 export function organize({threads,enabled,opened,providers,projects,statuses,prefs,data}: Inputs) {
   const flat: Entry[] = [];
-  const local: Entry[] = [];
-  const secondary = new Map<string,Entry>();
+  const byProject = new Map<string,Entry[]>();
   for (const t of threads) {
     if (t.isArchived || (t.isHidden && t.id !== opened)) continue;
-    const e = branch("t:"+t.id,t.displayTitle,t.environment?.path ?? "");
+    const e = branch("t:"+t.id,t.displayTitle,t.environment?.path ?? "",projects.get(t.projectId) ?? t.projectId,t.host?.name ?? t.host?.id ?? "");
     e.thread=t;
     e.provider = providers.get(t.providerId) ?? t.providerId;
     e.updated = t.updatedAt;
@@ -167,19 +168,21 @@ export function organize({threads,enabled,opened,providers,projects,statuses,pre
     e.running = Number(!!e.work);
     e.waiting = Number(t.hasPendingInteraction || t.indicator === "waiting-for-input");
     flat.push(e);
-    if (t.projectId === enabled) local.push(e);
-    else {
-      const name = projects.get(t.projectId) ?? t.projectId;
-      const group = secondary.get(t.projectId) ?? branch("p:"+t.projectId,name);
-      e.folder=name;
-      group.children.push(e);
-      secondary.set(t.projectId,group);
-    }
+    const projectEntries = byProject.get(t.projectId) ?? [];
+    projectEntries.push(e);
+    byProject.set(t.projectId, projectEntries);
   }
-  const others = [...secondary.values()];
-  for (const group of others) { group.children.sort(order); aggregate(group,group.children); }
-  const folderRoots = layoutFolders(local,prefs,data,enabled);
-  const nodes = new Map(local.map(e => [e.thread!.id,{...e, children: []} as Entry]));
+  const projectIds = [...byProject.keys()];
+  const folderByProject = projectIds.map(projectId => ({ projectId, roots: layoutFolders(byProject.get(projectId) ?? [],prefs,data,projectId) }));
+  const folderRoots = folderByProject.length > 1
+    ? folderByProject.map(({projectId,roots}) => {
+        const group = branch("p:"+projectId, projects.get(projectId) ?? projectId);
+        group.children = roots;
+        aggregate(group, roots);
+        return group;
+      })
+    : folderByProject.flatMap(({roots}) => roots);
+  const nodes = new Map(flat.map(e => [e.thread!.id,{...e, children: []} as Entry]));
   const roots: Entry[] = [];
   for (const e of nodes.values()) {
     const parent = e.thread?.parentThreadId ? nodes.get(e.thread.parentThreadId) : undefined;
@@ -194,8 +197,8 @@ export function organize({threads,enabled,opened,providers,projects,statuses,pre
   roots.forEach(visit);
   const active = flat.filter(e => e.work).sort((a,b) => b.thread!.experimental_statusChangedAt-a.thread!.experimental_statusChangedAt || recent(a,b));
   return {
-    Threads: [...roots.sort(order),...others],
-    Folders: [...folderRoots,...others],
+    Threads: roots.sort(order),
+    Folders: folderRoots,
     Active: active,
     flat: flat.sort(recent),
     byId: new Map(flat.map(t=>[t.thread!.id,t])),
@@ -212,7 +215,7 @@ export function rowsFor(model: ReturnType<typeof organize>, view: View, query: s
   if (view === "Active" || search) {
     const source = view === "Active" ? model.Active : model.flat;
     for (const e of source) {
-      if (search && ![e.title,e.folder,e.path,e.provider,e.work].some(value=>value?.toLowerCase().includes(search))) continue;
+      if (search && ![e.title,e.folder,e.path,e.provider,e.work,e.project,e.machine].some(value=>value?.toLowerCase().includes(search))) continue;
       rows.push({item:e,depth:0,expandable:false,open:false,size:view==="Active"?58:50,count:0,guides:[]});
     }
     return rows;
@@ -240,7 +243,7 @@ export function rowsFor(model: ReturnType<typeof organize>, view: View, query: s
     const children = e.children.filter(child=>counts.has(child));
     const expandable = children.length>0;
     const expanded = expandable && open.has(e.key);
-    const size = guides.length?36:40;
+    const size = e.thread ? (guides.length ? 52 : 56) : (e.key.startsWith("p:") ? (guides.length ? 36 : 40) : (guides.length ? 52 : 56));
     rows.push({item:e,depth:guides.length,guides,expandable,open:expanded,size,count:counts.get(e)!-matches(e)});
     if (expanded) children.forEach((c,i)=>show(c,[...guides,i<children.length-1]));
   }

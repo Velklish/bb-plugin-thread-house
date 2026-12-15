@@ -5,7 +5,7 @@ import { isTransientFailure } from "./network";
 import { createRepositoryDiscovery } from "./repository-discovery";
 
 export default async function plugin(bb: BbPluginApi) {
-  const settings = bb.settings.define({ project: { type: "project", label: "Enabled Project", description: "Enable repository folders and agent trees for this Project. Other Projects use a plain thread list." } });
+  const settings = bb.settings.define({ project: { type: "project", label: "Folder editor Project", description: "Choose the Project whose repository assignments and custom folders can be edited. Threads and Folders remain available across all Projects." } });
   let enabledProject = (await settings.get()).project;
   settings.onChange(next => { enabledProject = next.project; discovery.invalidate(); });
   bb.agents.configure(context => ({ tools: [], skills: context.project.id === enabledProject ? ["thread-house"] : [] }));

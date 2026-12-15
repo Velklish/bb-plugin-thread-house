@@ -25,6 +25,7 @@ export function useLocations(threads: readonly PluginSidebarThread[], project: s
     .map(t => [t.id, t.environment?.id ?? null, t.environment?.path ?? null])
     .sort(([a],[b]) => (a ?? "").localeCompare(b ?? ""))), [threads, project]);
   useEffect(() => {
+    if (!project) { seen.current.clear(); paths.current.clear(); return; }
     if (!connected) { seen.current.clear(); paths.current.clear(); return; }
     const entries = JSON.parse(key) as [string, string | null, string | null][];
     let cancelled = false;
