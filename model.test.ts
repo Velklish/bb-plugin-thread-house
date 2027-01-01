@@ -58,8 +58,8 @@ describe("automatic origin grouping", () => {
     expect([base, clone, third].map(repository => groupedRepository(repository, links)?.id)).toEqual([clone.id, clone.id, clone.id]);
   });
   it("does not introduce cycles through manual links between two origin groups", () => {
-    const other = { ...base, id: "other", label: "ati-agents", origin: "git.example.com/agent-workspace/ati-agents" };
-    const otherClone = { ...other, id: "other-clone", label: "release-ati-agents" };
+    const other = { ...base, id: "other", label: "workspace-cli", origin: "git.example.com/example-tools/workspace-cli" };
+    const otherClone = { ...other, id: "other-clone", label: "release-workspace-cli" };
     const links = repositoryLinks([base, clone, other, otherClone], new Map([[base.id, otherClone], [other.id, clone]]));
     const targets = [base, clone, other, otherClone].map(repository => groupedRepository(repository, links)?.id);
     expect(new Set(targets).size).toBe(1);
@@ -125,16 +125,16 @@ describe("repository thread tree and last-update filter", () => {
     expect(group.roots[0].contextOnly).toBe(true);
     expect(group.roots[0].children[0].repository).toBeNull();
   });
-  it("separates a workspace orchestrator, Promptobus worker and ATI reviewer without counting parent copies", () => {
+  it("separates a workspace orchestrator, Promptobus worker and CLI reviewer without counting parent copies", () => {
     const workspace = { ...repository, id: "workspace/.git", label: "workspace" };
-    const ati = { ...repository, id: "ati-agents/.git", label: "ati-agents" };
+    const cliRepo = { ...repository, id: "workspace-cli/.git", label: "workspace-cli" };
     const worker = thread("worker", { parentThreadId: "orchestrator", updatedAt: NOW - 1 });
     worker.environment = { ...worker.environment!, id: "pb-env" };
     const reviewer = thread("reviewer", { parentThreadId: "orchestrator", updatedAt: NOW - 2 });
-    reviewer.environment = { ...reviewer.environment!, id: "ati-env" };
-    const groups = buildGroups([thread("orchestrator"), worker, reviewer], new Map([["env", workspace], ["pb-env", repository], ["ati-env", ati]]), assignments, "all", NOW);
+    reviewer.environment = { ...reviewer.environment!, id: "cli-env" };
+    const groups = buildGroups([thread("orchestrator"), worker, reviewer], new Map([["env", workspace], ["pb-env", repository], ["cli-env", cliRepo]]), assignments, "all", NOW);
     expect(groups.map(g => [g.repository?.label, g.count, g.updatedAt])).toEqual([
-      ["workspace", 1, NOW], ["sample-app", 1, NOW - 1], ["ati-agents", 1, NOW - 2],
+      ["workspace", 1, NOW], ["sample-app", 1, NOW - 1], ["workspace-cli", 1, NOW - 2],
     ]);
     expect(groups[0].roots[0].children).toEqual([]);
     expect(groups[1].roots[0].children.map(n => n.thread.id)).toEqual(["worker"]);
