@@ -790,17 +790,17 @@ it("expands only the requested repository", async () => {
 });
 it("shows mixed-repository children in their own groups with independently collapsible parent copies", async () => {
   const workspace = { ...repository, id: "workspace/.git", label: "workspace-repository" };
-  const ati = { ...repository, id: "ati-agents/.git", label: "ati-agents" };
+  const cliRepo = { ...repository, id: "workspace-cli/.git", label: "workspace-cli" };
   const worker = thread("worker", { parentThreadId: "orchestrator" });
   worker.environment = { ...worker.environment!, id: "pb-env" };
   const reviewer = thread("reviewer", { parentThreadId: "orchestrator" });
-  reviewer.environment = { ...reviewer.environment!, id: "ati-env" };
+  reviewer.environment = { ...reviewer.environment!, id: "cli-env" };
   const errors = vi.spyOn(console, "error");
   cleanup.push(() => errors.mockRestore());
   const slot = await mount(() => ({
-    environments: [{ environmentId: "env", repository: workspace, error: null }, { environmentId: "pb-env", repository, error: null }, { environmentId: "ati-env", repository: ati, error: null }], assignments: [],
+    environments: [{ environmentId: "env", repository: workspace, error: null }, { environmentId: "pb-env", repository, error: null }, { environmentId: "cli-env", repository: cliRepo, error: null }], assignments: [],
   }), [thread("orchestrator"), worker, reviewer], { orchestrator: { label: "⌘1", ariaKeyshortcuts: "Meta+1" } });
-  for (const label of ["workspace-repository", "sample-app", "ati-agents"]) {
+  for (const label of ["workspace-repository", "sample-app", "workspace-cli"]) {
     expect(slot.getAllByText(label).find(element => element.closest("button"))!.closest("button")!.querySelector(".wt-count")!.textContent).toBe("1");
   }
   expect(slot.getByText("workspace").closest("button")!.querySelector(".wt-count")).toBeNull();

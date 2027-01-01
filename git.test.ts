@@ -69,7 +69,7 @@ it("propagates cancellation", async () => {
 it.each([
   ["https://github.com/example/sample-app.git", "github.com/example/sample-app"],
   ["git@github.com:example/sample-app.git", "github.com/example/sample-app"],
-  ["ssh://git@git.example.com/agent-workspace/ati-agents.git/", "git.example.com/agent-workspace/ati-agents"],
+  ["ssh://git@git.example.com/example-tools/workspace-cli.git/", "git.example.com/example-tools/workspace-cli"],
   ["https://user:secret@github.com/example/sample-app.git?token=secret", "github.com/example/sample-app"],
 ])("normalizes the origin %s without transporting credentials", (value, expected) => {
   expect(normalizeOrigin(value)).toBe(expected);
@@ -78,7 +78,7 @@ it.each(["/work/sample-app", "../sample-app", "not a URL"])("does not infer a ne
   expect(normalizeOrigin(value)).toBeUndefined();
 });
 it("keeps a non-default remote port in the repository identity", () => {
-  expect(normalizeOrigin("ssh://git@git.example.com:2222/agent-workspace/ati-agents.git")).toBe("git.example.com:2222/agent-workspace/ati-agents");
+  expect(normalizeOrigin("ssh://git@git.example.com:2222/example-tools/workspace-cli.git")).toBe("git.example.com:2222/example-tools/workspace-cli");
 });
 it("discovers matching origins from two independent Git clones", async () => {
   const source = join(directory, "sample-app"); const clone = join(directory, "release-sample-app");
