@@ -5,7 +5,7 @@
   "pluginId": "thread-house",
   "pluginVersion": "0.1.6",
   "builtWith": {
-    "bbVersion": "0.52.1",
+    "bbVersion": "0.52.0",
     "pluginSdkVersion": "0.6.343"
   },
   "artifactDigest": "3bcea5b97f60308028871e1721b591706894f863dde6e7fa369a0c3ae694383d"

@@ -1,16 +1,9 @@
-import * as React from "react";
+import * as React from 'react';
 
-const MENU_NAV_KEYS = new Set([
-  "ArrowDown",
-  "ArrowUp",
-  "Home",
-  "End",
-  "PageDown",
-  "PageUp",
-]);
+const MENU_NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp']);
 
 export const MENU_ITEM_LAST_HOVERED_CLASS =
-  "data-[last-hovered]:bg-state-hover data-[last-hovered]:text-foreground";
+  'data-[last-hovered]:bg-state-hover data-[last-hovered]:text-foreground';
 
 interface MenuHoverContextValue {
   lastHoveredId: string | null;
@@ -34,15 +27,11 @@ export function MenuHoverProvider({ children }: { children: React.ReactNode }) {
     }),
     [lastHoveredId],
   );
-  return (
-    <MenuHoverContext.Provider value={value}>
-      {children}
-    </MenuHoverContext.Provider>
-  );
+  return <MenuHoverContext.Provider value={value}>{children}</MenuHoverContext.Provider>;
 }
 
 export interface MenuItemHoverProps {
-  "data-last-hovered": "" | undefined;
+  'data-last-hovered': '' | undefined;
   onPointerEnter: React.PointerEventHandler;
   onKeyDown: React.KeyboardEventHandler;
 }
@@ -57,12 +46,13 @@ export function useMenuItemHover(handlers?: MenuItemHoverHandlers): {
   hoverProps: MenuItemHoverProps;
 } {
   const id = React.useId();
-  const { lastHoveredId, setLastHovered, clearLastHovered } =
-    React.useContext(MenuHoverContext);
+  const { lastHoveredId, setLastHovered, clearLastHovered } = React.useContext(MenuHoverContext);
   const isLastHovered = lastHoveredId === id;
 
   const handlersRef = React.useRef(handlers);
-  handlersRef.current = handlers;
+  React.useLayoutEffect(() => {
+    handlersRef.current = handlers;
+  }, [handlers]);
 
   const onPointerEnter = React.useCallback(
     (event: React.PointerEvent) => {
@@ -85,7 +75,7 @@ export function useMenuItemHover(handlers?: MenuItemHoverHandlers): {
   return {
     isLastHovered,
     hoverProps: {
-      "data-last-hovered": isLastHovered ? "" : undefined,
+      'data-last-hovered': isLastHovered ? '' : undefined,
       onPointerEnter,
       onKeyDown,
     },

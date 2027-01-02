@@ -1,9 +1,9 @@
-import * as React from "react";
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import * as React from 'react';
+import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 
-import { cn } from "../../lib/utils";
-import { usePortalScopeProps } from "../../lib/portal-scope";
-import { COARSE_POINTER_CHECK_SLOT_CLASS } from "./coarse-pointer-sizing.js";
+import { cn } from '../../lib/utils';
+import { usePortalScopeProps } from '../../lib/portal-scope';
+import { COARSE_POINTER_CHECK_SLOT_CLASS } from './coarse-pointer-sizing.js';
 import {
   type ResponsiveOverlayContextValue,
   COMPACT_SHEET_CONTENT_STYLE,
@@ -11,34 +11,29 @@ import {
   MobileTrigger,
   ResponsiveDrawerShell,
   stripRadixContentProps,
-} from "./responsive-overlay.js";
+} from './responsive-overlay.js';
 import {
   blurActiveKeyboardInputBeforeOverlayOpen,
   getOverlayTriggerClassName,
   isLastInputKeyboard,
   preventOverlayTriggerSelection,
-} from "./overlay-trigger.js";
-import {
-  MENU_ITEM_LAST_HOVERED_CLASS,
-  MenuHoverProvider,
-  useMenuItemHover,
-} from "./menu-item-hover.js";
-import { LIST_HOVER_TRANSITION } from "./motion.js";
-import { Icon } from "../../components/ui/icon.js";
+} from './overlay-trigger.js';
+import { MENU_ITEM_LAST_HOVERED_CLASS, MenuHoverProvider, useMenuItemHover } from './menu-item-hover.js';
+import { LIST_HOVER_TRANSITION } from './motion.js';
+import { Icon } from '../../components/ui/icon.js';
 
 const MENU_ITEM_NEUTRAL_STATE_CLASS =
-  "focus:bg-state-hover focus:text-foreground data-[last-hovered]:bg-state-hover data-[last-hovered]:text-foreground";
+  'focus:bg-state-hover focus:text-foreground data-[last-hovered]:bg-state-hover data-[last-hovered]:text-foreground';
 const MENU_ITEM_DESTRUCTIVE_STATE_CLASS =
-  "text-destructive focus:bg-destructive/15 focus:text-destructive data-[last-hovered]:bg-destructive/15";
+  'text-destructive focus:bg-destructive/15 focus:text-destructive data-[last-hovered]:bg-destructive/15';
 const MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS =
-  "text-destructive focus:bg-destructive/15 focus:text-destructive active:bg-destructive/20 active:text-destructive";
+  'text-destructive focus:bg-destructive/15 focus:text-destructive active:bg-destructive/20 active:text-destructive';
 
-const ResponsiveMenuContext =
-  React.createContext<ResponsiveOverlayContextValue>({
-    isCompactViewport: false,
-    open: false,
-    onOpenChange: () => {},
-  });
+const ResponsiveMenuContext = React.createContext<ResponsiveOverlayContextValue>({
+  isCompactViewport: false,
+  open: false,
+  onOpenChange: () => {},
+});
 
 function useResponsiveMenu() {
   return React.useContext(ResponsiveMenuContext);
@@ -51,29 +46,15 @@ function DropdownMenu({
   defaultOpen,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  const ctx = useResponsiveRoot(
-    controlledOpen,
-    controlledOnChange,
-    defaultOpen,
-  );
+  const ctx = useResponsiveRoot(controlledOpen, controlledOnChange, defaultOpen);
 
   if (ctx.isCompactViewport) {
-    return (
-      <ResponsiveMenuContext.Provider value={ctx}>
-        {children}
-      </ResponsiveMenuContext.Provider>
-    );
+    return <ResponsiveMenuContext.Provider value={ctx}>{children}</ResponsiveMenuContext.Provider>;
   }
 
   return (
-    <DropdownMenuPrimitive.Root
-      open={ctx.open}
-      onOpenChange={ctx.onOpenChange}
-      {...props}
-    >
-      <ResponsiveMenuContext.Provider value={ctx}>
-        {children}
-      </ResponsiveMenuContext.Provider>
+    <DropdownMenuPrimitive.Root open={ctx.open} onOpenChange={ctx.onOpenChange} {...props}>
+      <ResponsiveMenuContext.Provider value={ctx}>{children}</ResponsiveMenuContext.Provider>
     </DropdownMenuPrimitive.Root>
   );
 }
@@ -117,93 +98,76 @@ const DropdownMenuTrigger = React.forwardRef<
     </DropdownMenuPrimitive.Trigger>
   );
 });
-DropdownMenuTrigger.displayName = "DropdownMenuTrigger";
+DropdownMenuTrigger.displayName = 'DropdownMenuTrigger';
 
 const DropdownMenuContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & {
     mobileTitle?: string;
   }
->(
-  (
-    {
-      className,
-      sideOffset = 4,
-      children,
-      mobileTitle,
-      onCloseAutoFocus,
-      ...props
-    },
-    ref,
-  ) => {
-    const { isCompactViewport, open, onOpenChange } = useResponsiveMenu();
-    const scopeProps = usePortalScopeProps();
+>(({ className, sideOffset = 4, children, mobileTitle, onCloseAutoFocus, ...props }, ref) => {
+  const { isCompactViewport, open, onOpenChange } = useResponsiveMenu();
+  const scopeProps = usePortalScopeProps();
 
-    if (isCompactViewport) {
-      const { style, ...domProps } = stripRadixContentProps(props);
-      return (
-        <ResponsiveDrawerShell
-          open={open}
-          onOpenChange={onOpenChange}
-          srLabel={mobileTitle ?? "Menu"}
-          onEscapeKeyDown={props.onEscapeKeyDown}
-          onPointerDownOutside={props.onPointerDownOutside}
-          onInteractOutside={props.onInteractOutside}
-        >
-          <div
-            ref={ref}
-            className={cn(
-              "flex flex-col gap-0.5 overflow-y-auto p-2",
-              className,
-            )}
-            {...domProps}
-            style={{ ...style, ...COMPACT_SHEET_CONTENT_STYLE }}
-          >
-            {children}
-          </div>
-        </ResponsiveDrawerShell>
-      );
-    }
-
+  if (isCompactViewport) {
+    const { style, ...domProps } = stripRadixContentProps(props);
     return (
-      <DropdownMenuPrimitive.Portal>
-        <DropdownMenuPrimitive.Content
+      <ResponsiveDrawerShell
+        open={open}
+        onOpenChange={onOpenChange}
+        srLabel={mobileTitle ?? 'Menu'}
+        onEscapeKeyDown={props.onEscapeKeyDown}
+        onPointerDownOutside={props.onPointerDownOutside}
+        onInteractOutside={props.onInteractOutside}
+      >
+        <div
           ref={ref}
-          {...scopeProps}
-          sideOffset={sideOffset}
-          onCloseAutoFocus={(event) => {
-            const focusTaken =
-              document.activeElement !== null &&
-              document.activeElement !== document.body;
-            if (!isLastInputKeyboard() || focusTaken) {
-              event.preventDefault();
-            }
-            onCloseAutoFocus?.(event);
-          }}
-          className={cn(
-            "z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-            className,
-          )}
-          {...props}
+          className={cn('flex flex-col gap-0.5 overflow-y-auto p-2', className)}
+          {...domProps}
+          style={{ ...style, ...COMPACT_SHEET_CONTENT_STYLE }}
         >
-          <MenuHoverProvider>{children}</MenuHoverProvider>
-        </DropdownMenuPrimitive.Content>
-      </DropdownMenuPrimitive.Portal>
+          {children}
+        </div>
+      </ResponsiveDrawerShell>
     );
-  },
-);
-DropdownMenuContent.displayName = "DropdownMenuContent";
+  }
+
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        {...scopeProps}
+        sideOffset={sideOffset}
+        onCloseAutoFocus={(event) => {
+          const focusTaken = document.activeElement !== null && document.activeElement !== document.body;
+          if (!isLastInputKeyboard() || focusTaken) {
+            event.preventDefault();
+          }
+          onCloseAutoFocus?.(event);
+        }}
+        className={cn(
+          'z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+          className,
+        )}
+        {...props}
+      >
+        <MenuHoverProvider>{children}</MenuHoverProvider>
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  );
+});
+DropdownMenuContent.displayName = 'DropdownMenuContent';
 
 function createSelectEvent(): Event {
-  return new Event("select", { cancelable: true });
+  return new Event('select', { cancelable: true });
 }
 
 type DropdownMenuItemProps = Omit<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>,
-  "onBlur" | "onFocus"
+  'onBlur' | 'onFocus'
 > & {
   inset?: boolean;
-  variant?: "default" | "destructive";
+  variant?: 'default' | 'destructive';
   onBlur?: React.FocusEventHandler<HTMLElement>;
   onFocus?: React.FocusEventHandler<HTMLElement>;
 };
@@ -216,11 +180,11 @@ const DropdownMenuItem = React.forwardRef<
     {
       className,
       inset,
-      variant = "default",
+      variant = 'default',
       onSelect,
       disabled,
-      role = "menuitem",
-      "aria-checked": ariaChecked,
+      role = 'menuitem',
+      'aria-checked': ariaChecked,
       textValue: _textValue,
       children,
       onPointerEnter: callerPointerEnter,
@@ -255,12 +219,12 @@ const DropdownMenuItem = React.forwardRef<
           aria-disabled={disabled || undefined}
           aria-checked={ariaChecked}
           className={cn(
-            "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] max-md:pointer-coarse:py-2 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0",
-            inset && "pl-8",
-            variant === "destructive" && MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS,
+            'relative flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] max-md:pointer-coarse:py-2 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0',
+            inset && 'pl-8',
+            variant === 'destructive' && MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS,
             className,
           )}
-          data-disabled={disabled ? "" : undefined}
+          data-disabled={disabled ? '' : undefined}
           onFocus={callerFocus}
           onBlur={callerBlur}
           onClick={() => {
@@ -281,12 +245,10 @@ const DropdownMenuItem = React.forwardRef<
       <DropdownMenuPrimitive.Item
         ref={ref}
         className={cn(
-          "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-xs outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0",
+          'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-xs outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0',
           LIST_HOVER_TRANSITION,
-          variant === "destructive"
-            ? MENU_ITEM_DESTRUCTIVE_STATE_CLASS
-            : MENU_ITEM_NEUTRAL_STATE_CLASS,
-          inset && "pl-8",
+          variant === 'destructive' ? MENU_ITEM_DESTRUCTIVE_STATE_CLASS : MENU_ITEM_NEUTRAL_STATE_CLASS,
+          inset && 'pl-8',
           className,
         )}
         disabled={disabled}
@@ -306,7 +268,7 @@ const DropdownMenuItem = React.forwardRef<
     );
   },
 );
-DropdownMenuItem.displayName = "DropdownMenuItem";
+DropdownMenuItem.displayName = 'DropdownMenuItem';
 
 const DropdownMenuCheckboxItem = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.CheckboxItem>,
@@ -339,21 +301,19 @@ const DropdownMenuCheckboxItem = React.forwardRef<
           ref={ref as React.RefCallback<HTMLButtonElement> | null}
           type="button"
           role="menuitemcheckbox"
-          aria-checked={
-            checked === "indeterminate" ? "mixed" : checked === true
-          }
+          aria-checked={checked === 'indeterminate' ? 'mixed' : checked === true}
           disabled={disabled}
           aria-disabled={disabled || undefined}
           className={cn(
-            "relative flex w-full cursor-default select-none items-center rounded-sm py-[0.3125rem] max-md:pointer-coarse:py-2 pl-2 pr-8 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+            'relative flex w-full cursor-default select-none items-center rounded-sm py-[0.3125rem] max-md:pointer-coarse:py-2 pl-2 pr-8 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
             className,
           )}
-          data-disabled={disabled ? "" : undefined}
+          data-disabled={disabled ? '' : undefined}
           onClick={() => {
             if (disabled) return;
             const event = createSelectEvent();
             onSelect?.(event);
-            onCheckedChange?.(checked === "indeterminate" ? true : !checked);
+            onCheckedChange?.(checked === 'indeterminate' ? true : !checked);
             if (!event.defaultPrevented) {
               onOpenChange(false);
             }
@@ -361,11 +321,11 @@ const DropdownMenuCheckboxItem = React.forwardRef<
         >
           <span
             className={cn(
-              "absolute right-2 flex items-center justify-center",
+              'absolute right-2 flex items-center justify-center',
               COARSE_POINTER_CHECK_SLOT_CLASS,
             )}
           >
-            {(checked === true || checked === "indeterminate") && (
+            {(checked === true || checked === 'indeterminate') && (
               <Icon name="Check" className={COARSE_POINTER_CHECK_SLOT_CLASS} />
             )}
           </span>
@@ -378,7 +338,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
       <DropdownMenuPrimitive.CheckboxItem
         ref={ref}
         className={cn(
-          "relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-2 pr-8 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+          'relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-2 pr-8 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
           LIST_HOVER_TRANSITION,
           MENU_ITEM_LAST_HOVERED_CLASS,
           className,
@@ -392,10 +352,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
         {...hoverProps}
       >
         <span
-          className={cn(
-            "absolute right-2 flex items-center justify-center",
-            COARSE_POINTER_CHECK_SLOT_CLASS,
-          )}
+          className={cn('absolute right-2 flex items-center justify-center', COARSE_POINTER_CHECK_SLOT_CLASS)}
         >
           <DropdownMenuPrimitive.ItemIndicator>
             <Icon name="Check" className={COARSE_POINTER_CHECK_SLOT_CLASS} />
@@ -406,7 +363,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     );
   },
 );
-DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
+DropdownMenuCheckboxItem.displayName = 'DropdownMenuCheckboxItem';
 
 function DropdownMenuRadioGroup({
   children,
@@ -418,59 +375,44 @@ function DropdownMenuRadioGroup({
     return null;
   }
 
-  return (
-    <DropdownMenuPrimitive.RadioGroup {...props}>
-      {children}
-    </DropdownMenuPrimitive.RadioGroup>
-  );
+  return <DropdownMenuPrimitive.RadioGroup {...props}>{children}</DropdownMenuPrimitive.RadioGroup>;
 }
 
 const DropdownMenuRadioItem = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.RadioItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
->(
-  (
-    {
-      className,
-      children,
-      onPointerEnter: callerPointerEnter,
-      onKeyDown: callerKeyDown,
-      ...props
-    },
-    ref,
-  ) => {
-    const { isCompactViewport } = useResponsiveMenu();
-    const { hoverProps } = useMenuItemHover({
-      onPointerEnter: callerPointerEnter,
-      onKeyDown: callerKeyDown,
-    });
+>(({ className, children, onPointerEnter: callerPointerEnter, onKeyDown: callerKeyDown, ...props }, ref) => {
+  const { isCompactViewport } = useResponsiveMenu();
+  const { hoverProps } = useMenuItemHover({
+    onPointerEnter: callerPointerEnter,
+    onKeyDown: callerKeyDown,
+  });
 
-    if (isCompactViewport) {
-      return null;
-    }
+  if (isCompactViewport) {
+    return null;
+  }
 
-    return (
-      <DropdownMenuPrimitive.RadioItem
-        ref={ref}
-        className={cn(
-          "relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-8 pr-2 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-          LIST_HOVER_TRANSITION,
-          MENU_ITEM_LAST_HOVERED_CLASS,
-          className,
-        )}
-        {...props}
-        {...hoverProps}
-      >
-        <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-          <DropdownMenuPrimitive.ItemIndicator>
-            <Icon name="Circle" className="h-2 w-2 fill-current" />
-          </DropdownMenuPrimitive.ItemIndicator>
-        </span>
-        {children}
-      </DropdownMenuPrimitive.RadioItem>
-    );
-  },
-);
+  return (
+    <DropdownMenuPrimitive.RadioItem
+      ref={ref}
+      className={cn(
+        'relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-8 pr-2 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        LIST_HOVER_TRANSITION,
+        MENU_ITEM_LAST_HOVERED_CLASS,
+        className,
+      )}
+      {...props}
+      {...hoverProps}
+    >
+      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <DropdownMenuPrimitive.ItemIndicator>
+          <Icon name="Circle" className="h-2 w-2 fill-current" />
+        </DropdownMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </DropdownMenuPrimitive.RadioItem>
+  );
+});
 DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName;
 
 const DropdownMenuLabel = React.forwardRef<
@@ -486,8 +428,8 @@ const DropdownMenuLabel = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          "px-2 py-[0.3125rem] max-md:pointer-coarse:py-1.5 text-xs font-medium text-muted-foreground",
-          inset && "pl-8",
+          'px-2 py-[0.3125rem] max-md:pointer-coarse:py-1.5 text-xs font-medium text-muted-foreground',
+          inset && 'pl-8',
           className,
         )}
       >
@@ -500,8 +442,8 @@ const DropdownMenuLabel = React.forwardRef<
     <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(
-        "px-2 py-[0.3125rem] text-xs font-medium text-muted-foreground",
-        inset && "pl-8",
+        'px-2 py-[0.3125rem] text-xs font-medium text-muted-foreground',
+        inset && 'pl-8',
         className,
       )}
       {...props}
@@ -510,7 +452,7 @@ const DropdownMenuLabel = React.forwardRef<
     </DropdownMenuPrimitive.Label>
   );
 });
-DropdownMenuLabel.displayName = "DropdownMenuLabel";
+DropdownMenuLabel.displayName = 'DropdownMenuLabel';
 
 const DropdownMenuSeparator = React.forwardRef<
   HTMLHRElement,
@@ -522,7 +464,7 @@ const DropdownMenuSeparator = React.forwardRef<
     return (
       <hr
         ref={ref as React.RefCallback<HTMLHRElement> | null}
-        className={cn("-mx-1 my-1 h-px border-0 bg-muted", className)}
+        className={cn('-mx-1 my-1 h-px border-0 bg-muted', className)}
       />
     );
   }
@@ -530,12 +472,12 @@ const DropdownMenuSeparator = React.forwardRef<
   return (
     <DropdownMenuPrimitive.Separator
       ref={ref}
-      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      className={cn('-mx-1 my-1 h-px bg-muted', className)}
       {...props}
     />
   );
 });
-DropdownMenuSeparator.displayName = "DropdownMenuSeparator";
+DropdownMenuSeparator.displayName = 'DropdownMenuSeparator';
 
 const DropdownMenuGroup = React.forwardRef<
   HTMLDivElement,
@@ -557,7 +499,7 @@ const DropdownMenuGroup = React.forwardRef<
     </DropdownMenuPrimitive.Group>
   );
 });
-DropdownMenuGroup.displayName = "DropdownMenuGroup";
+DropdownMenuGroup.displayName = 'DropdownMenuGroup';
 
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 
@@ -570,14 +512,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   }
 >(
   (
-    {
-      className,
-      inset,
-      children,
-      onPointerEnter: callerPointerEnter,
-      onKeyDown: callerKeyDown,
-      ...props
-    },
+    { className, inset, children, onPointerEnter: callerPointerEnter, onKeyDown: callerKeyDown, ...props },
     ref,
   ) => {
     const { hoverProps } = useMenuItemHover({
@@ -589,10 +524,10 @@ const DropdownMenuSubTrigger = React.forwardRef<
       <DropdownMenuPrimitive.SubTrigger
         ref={ref}
         className={cn(
-          "flex cursor-default gap-2 select-none items-center rounded-sm px-2 py-[0.3125rem] text-xs outline-none focus:bg-state-hover focus:text-foreground data-[state=open]:bg-state-active data-[state=open]:text-foreground [&_[data-icon-root]]:pointer-events-none [&_[data-icon-root]]:size-4 [&_[data-icon-root]]:shrink-0",
+          'flex cursor-default gap-2 select-none items-center rounded-sm px-2 py-[0.3125rem] text-xs outline-none focus:bg-state-hover focus:text-foreground data-[state=open]:bg-state-active data-[state=open]:text-foreground [&_[data-icon-root]]:pointer-events-none [&_[data-icon-root]]:size-4 [&_[data-icon-root]]:shrink-0',
           LIST_HOVER_TRANSITION,
           MENU_ITEM_LAST_HOVERED_CLASS,
-          inset && "pl-8",
+          inset && 'pl-8',
           className,
         )}
         {...props}
@@ -604,8 +539,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
     );
   },
 );
-DropdownMenuSubTrigger.displayName =
-  DropdownMenuPrimitive.SubTrigger.displayName;
+DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName;
 
 const DropdownMenuSubContent = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.SubContent>,
@@ -615,27 +549,18 @@ const DropdownMenuSubContent = React.forwardRef<
     ref={ref}
     {...usePortalScopeProps()}
     className={cn(
-      "z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+      'z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
       className,
     )}
     {...props}
   />
 ));
-DropdownMenuSubContent.displayName =
-  DropdownMenuPrimitive.SubContent.displayName;
+DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
-const DropdownMenuShortcut = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) => {
-  return (
-    <span
-      className={cn("ml-auto text-xs tracking-widest opacity-60", className)}
-      {...props}
-    />
-  );
+const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
+  return <span className={cn('ml-auto text-xs tracking-widest opacity-60', className)} {...props} />;
 };
-DropdownMenuShortcut.displayName = "DropdownMenuShortcut";
+DropdownMenuShortcut.displayName = 'DropdownMenuShortcut';
 
 export {
   DropdownMenu,

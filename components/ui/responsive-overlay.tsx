@@ -1,6 +1,6 @@
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { Slot } from "@radix-ui/react-slot";
+import * as React from 'react';
+import { createPortal } from 'react-dom';
+import { Slot } from '@radix-ui/react-slot';
 
 import {
   blurActiveKeyboardInputBeforeOverlayOpen,
@@ -8,11 +8,11 @@ import {
   blurActiveKeyboardInputWithin,
   getOverlayTriggerClassName,
   preventOverlayTriggerSelection,
-} from "./overlay-trigger.js";
-import { useIsCompactViewport } from "./hooks/use-compact-viewport.js";
-import { usePointerCoarse } from "./hooks/use-pointer-coarse.js";
-import { usePortalScopeProps } from "../../lib/portal-scope.js";
-import { cn } from "../../lib/utils.js";
+} from './overlay-trigger.js';
+import { useIsCompactViewport } from './hooks/use-compact-viewport.js';
+import { usePointerCoarse } from './hooks/use-pointer-coarse.js';
+import { usePortalScopeProps } from '../../lib/portal-scope.js';
+import { cn } from '../../lib/utils.js';
 
 export interface ResponsiveOverlayContextValue {
   isCompactViewport: boolean;
@@ -23,19 +23,19 @@ export interface ResponsiveOverlayContextValue {
 const RESPONSIVE_DRAWER_REALIZE_FALLBACK_MS = 120;
 
 export const COMPACT_SHEET_CONTENT_STYLE: React.CSSProperties = {
-  width: "auto",
-  minWidth: "auto",
-  maxWidth: "none",
+  width: 'auto',
+  minWidth: 'auto',
+  maxWidth: 'none',
 };
 
-const DRAWER_KEYBOARD_INSET_PROPERTY = "--bb-drawer-keyboard-inset";
+const DRAWER_KEYBOARD_INSET_PROPERTY = '--bb-drawer-keyboard-inset';
 const DRAWER_KEYBOARD_MIN_OVERLAP_PX = 80;
 
 function resetDrawerKeyboardStyles(drawerElement: HTMLElement | null): void {
   if (drawerElement === null) return;
 
-  drawerElement.style.height = "";
-  drawerElement.style.bottom = "";
+  drawerElement.style.height = '';
+  drawerElement.style.bottom = '';
   drawerElement.style.removeProperty(DRAWER_KEYBOARD_INSET_PROPERTY);
 }
 
@@ -48,16 +48,11 @@ export function measureDrawerKeyboardOverlap({
   visualViewportHeight: number;
   visualViewportOffsetTop: number;
 }): number {
-  const overlap = Math.round(
-    layoutViewportHeight - (visualViewportHeight + visualViewportOffsetTop),
-  );
+  const overlap = Math.round(layoutViewportHeight - (visualViewportHeight + visualViewportOffsetTop));
   return overlap >= DRAWER_KEYBOARD_MIN_OVERLAP_PX ? overlap : 0;
 }
 
-function useDrawerKeyboardInset(
-  panelRef: React.RefObject<HTMLElement | null>,
-  open: boolean,
-): void {
+function useDrawerKeyboardInset(panelRef: React.RefObject<HTMLElement | null>, open: boolean): void {
   React.useEffect(() => {
     const panel = panelRef.current;
     const visualViewport = window.visualViewport;
@@ -76,7 +71,7 @@ function useDrawerKeyboardInset(
         visualViewportOffsetTop: visualViewport.offsetTop,
       });
       if (overlap === 0) {
-        panel.style.bottom = "";
+        panel.style.bottom = '';
         panel.style.removeProperty(DRAWER_KEYBOARD_INSET_PROPERTY);
         return;
       }
@@ -91,12 +86,12 @@ function useDrawerKeyboardInset(
     };
 
     applyInset();
-    visualViewport.addEventListener("resize", scheduleUpdate);
-    visualViewport.addEventListener("scroll", scheduleUpdate);
+    visualViewport.addEventListener('resize', scheduleUpdate);
+    visualViewport.addEventListener('scroll', scheduleUpdate);
 
     return () => {
-      visualViewport.removeEventListener("resize", scheduleUpdate);
-      visualViewport.removeEventListener("scroll", scheduleUpdate);
+      visualViewport.removeEventListener('resize', scheduleUpdate);
+      visualViewport.removeEventListener('scroll', scheduleUpdate);
       if (animationFrame !== null) {
         window.cancelAnimationFrame(animationFrame);
       }
@@ -106,12 +101,12 @@ function useDrawerKeyboardInset(
 }
 
 export function useResponsiveOverlayBehavior() {
-  const presentation = useIsCompactViewport() ? "drawer" : "floating";
+  const presentation = useIsCompactViewport() ? 'drawer' : 'floating';
   const isPointerCoarse = usePointerCoarse();
 
   return {
     presentation,
-    supportsHover: presentation === "floating" && !isPointerCoarse,
+    supportsHover: presentation === 'floating' && !isPointerCoarse,
   };
 }
 
@@ -121,7 +116,7 @@ export function useResponsiveRoot(
   defaultOpen: boolean = false,
 ): ResponsiveOverlayContextValue {
   const { presentation } = useResponsiveOverlayBehavior();
-  const isCompactViewport = presentation === "drawer";
+  const isCompactViewport = presentation === 'drawer';
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -149,68 +144,36 @@ interface MobileTriggerProps {
   asChild?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  haspopup: "menu" | "dialog";
+  haspopup: 'menu' | 'dialog';
   children: React.ReactNode;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 export const MobileTrigger = React.forwardRef<
   HTMLButtonElement,
-  MobileTriggerProps &
-    Omit<
-      React.ButtonHTMLAttributes<HTMLButtonElement>,
-      keyof MobileTriggerProps
-    >
->(
-  (
-    {
-      asChild,
-      open,
-      onOpenChange,
-      haspopup,
-      onClick,
-      children,
-      className,
-      ...domProps
-    },
-    ref,
-  ) => {
-    const triggerClassName = getOverlayTriggerClassName(className);
-    const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
-      onClick?.(e);
-      if (!e.defaultPrevented) {
-        if (!open) {
-          blurActiveKeyboardInputBeforeOverlayOpen();
-        }
-        onOpenChange(!open);
+  MobileTriggerProps & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof MobileTriggerProps>
+>(({ asChild, open, onOpenChange, haspopup, onClick, children, className, ...domProps }, ref) => {
+  const triggerClassName = getOverlayTriggerClassName(className);
+  const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
+    onClick?.(e);
+    if (!e.defaultPrevented) {
+      if (!open) {
+        blurActiveKeyboardInputBeforeOverlayOpen();
       }
-    };
-
-    const ariaProps = {
-      "aria-expanded": open,
-      "aria-haspopup": haspopup,
-      "data-state": open ? "open" : "closed",
-    } as const;
-
-    if (asChild) {
-      return (
-        <Slot
-          ref={ref}
-          onClick={handleClick}
-          onMouseDown={preventOverlayTriggerSelection}
-          className={triggerClassName}
-          {...ariaProps}
-          {...domProps}
-        >
-          {children}
-        </Slot>
-      );
+      onOpenChange(!open);
     }
+  };
 
+  const ariaProps = {
+    'aria-expanded': open,
+    'aria-haspopup': haspopup,
+    'data-state': open ? 'open' : 'closed',
+  } as const;
+
+  if (asChild) {
     return (
-      <button
+      <Slot
         ref={ref}
-        type="button"
         onClick={handleClick}
         onMouseDown={preventOverlayTriggerSelection}
         className={triggerClassName}
@@ -218,36 +181,48 @@ export const MobileTrigger = React.forwardRef<
         {...domProps}
       >
         {children}
-      </button>
+      </Slot>
     );
-  },
-);
-MobileTrigger.displayName = "MobileTrigger";
+  }
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={handleClick}
+      onMouseDown={preventOverlayTriggerSelection}
+      className={triggerClassName}
+      {...ariaProps}
+      {...domProps}
+    >
+      {children}
+    </button>
+  );
+});
+MobileTrigger.displayName = 'MobileTrigger';
 
 const RADIX_CONTENT_PROP_NAMES = [
-  "side",
-  "sideOffset",
-  "align",
-  "alignOffset",
-  "collisionPadding",
-  "collisionBoundary",
-  "arrowPadding",
-  "sticky",
-  "hideWhenDetached",
-  "avoidCollisions",
-  "onOpenAutoFocus",
-  "onCloseAutoFocus",
-  "onEscapeKeyDown",
-  "onPointerDownOutside",
-  "onFocusOutside",
-  "onInteractOutside",
+  'side',
+  'sideOffset',
+  'align',
+  'alignOffset',
+  'collisionPadding',
+  'collisionBoundary',
+  'arrowPadding',
+  'sticky',
+  'hideWhenDetached',
+  'avoidCollisions',
+  'onOpenAutoFocus',
+  'onCloseAutoFocus',
+  'onEscapeKeyDown',
+  'onPointerDownOutside',
+  'onFocusOutside',
+  'onInteractOutside',
 ] as const;
 
 type RadixContentPropName = (typeof RADIX_CONTENT_PROP_NAMES)[number];
 
-const RADIX_CONTENT_KEYS: ReadonlySet<string> = new Set(
-  RADIX_CONTENT_PROP_NAMES,
-);
+const RADIX_CONTENT_KEYS: ReadonlySet<string> = new Set(RADIX_CONTENT_PROP_NAMES);
 
 export function stripRadixContentProps<T extends Record<string, unknown>>(
   props: T,
@@ -292,10 +267,7 @@ export function useResponsiveDrawerRealization({
   enabled?: boolean;
 }): { isContentRealized: boolean; realizeContent: () => void } {
   const [isContentRealized, setIsContentRealized] = React.useState(false);
-  const realizeContent = React.useCallback(
-    () => setIsContentRealized(true),
-    [],
-  );
+  const realizeContent = React.useCallback(() => setIsContentRealized(true), []);
 
   React.useEffect(() => {
     if (!enabled || !open || isContentRealized) {
@@ -311,10 +283,7 @@ export function useResponsiveDrawerRealization({
         realizeContent();
       });
     });
-    const fallback = window.setTimeout(
-      realizeContent,
-      RESPONSIVE_DRAWER_REALIZE_FALLBACK_MS,
-    );
+    const fallback = window.setTimeout(realizeContent, RESPONSIVE_DRAWER_REALIZE_FALLBACK_MS);
 
     return () => {
       if (firstFrame !== null) {
@@ -372,11 +341,7 @@ export function ResponsiveDrawerShell({
       {isContentRealized ? (
         children
       ) : (
-        <div
-          aria-hidden="true"
-          className="min-h-32"
-          data-responsive-drawer-placeholder=""
-        />
+        <div aria-hidden="true" className="min-h-32" data-responsive-drawer-placeholder="" />
       )}
     </PersistentResponsiveDrawerShell>
   );
@@ -396,17 +361,17 @@ interface PersistentResponsiveDrawerShellProps extends DrawerDismissalHandlers {
   children: React.ReactNode;
 }
 
-const PERSISTENT_DRAWER_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+const PERSISTENT_DRAWER_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const PERSISTENT_DRAWER_CLOSE_RATIO = 0.25;
 const PERSISTENT_DRAWER_CLOSE_VELOCITY_PX_PER_SEC = 450;
 const PERSISTENT_DRAWER_FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
-].join(",");
+].join(',');
 
 type PersistentDrawerStackEntry = {
   panel: () => HTMLElement | null;
@@ -418,55 +383,38 @@ type PersistentDrawerStack = {
   handleKeyDown: (event: KeyboardEvent) => void;
 };
 
-const PERSISTENT_DRAWER_STACK_KEY = Symbol.for("bb.persistent-drawer-stack.v1");
+const PERSISTENT_DRAWER_STACK_KEY = Symbol.for('bb.persistent-drawer-stack.v1');
 
-function isPersistentDrawerStack(
-  value: unknown,
-): value is PersistentDrawerStack {
+function isPersistentDrawerStack(value: unknown): value is PersistentDrawerStack {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "entries" in value &&
+    'entries' in value &&
     Array.isArray(value.entries) &&
-    "handleKeyDown" in value &&
-    typeof value.handleKeyDown === "function"
+    'handleKeyDown' in value &&
+    typeof value.handleKeyDown === 'function'
   );
 }
 
-function readPersistentDrawerStack(
-  ownerDocument: Document,
-): PersistentDrawerStack | undefined {
-  const stack: unknown = Reflect.get(
-    ownerDocument,
-    PERSISTENT_DRAWER_STACK_KEY,
-  );
+function readPersistentDrawerStack(ownerDocument: Document): PersistentDrawerStack | undefined {
+  const stack: unknown = Reflect.get(ownerDocument, PERSISTENT_DRAWER_STACK_KEY);
   return isPersistentDrawerStack(stack) ? stack : undefined;
 }
 
 function getDrawerFocusableElements(panel: HTMLElement): HTMLElement[] {
-  return Array.from(
-    panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR),
-  ).filter(
+  return Array.from(panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR)).filter(
     (element) => element.closest('[aria-hidden="true"], [inert]') === null,
   );
 }
 
-function activeElementIsInAnotherOverlay(
-  activeElement: Element | null,
-  panel: HTMLElement,
-): boolean {
-  const overlay = activeElement?.closest<HTMLElement>(
-    "[data-bb-portaled-overlay]",
-  );
+function activeElementIsInAnotherOverlay(activeElement: Element | null, panel: HTMLElement): boolean {
+  const overlay = activeElement?.closest<HTMLElement>('[data-bb-portaled-overlay]');
   return overlay !== null && overlay !== undefined && overlay !== panel;
 }
 
 function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
   const activeElement = panel.ownerDocument.activeElement;
-  if (
-    !panel.contains(activeElement) &&
-    activeElementIsInAnotherOverlay(activeElement, panel)
-  ) {
+  if (!panel.contains(activeElement) && activeElementIsInAnotherOverlay(activeElement, panel)) {
     return;
   }
 
@@ -480,11 +428,7 @@ function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
   if (event.shiftKey) {
-    if (
-      !panel.contains(activeElement) ||
-      activeElement === panel ||
-      activeElement === first
-    ) {
+    if (!panel.contains(activeElement) || activeElement === panel || activeElement === first) {
       last?.focus({ preventScroll: true });
       return;
     }
@@ -493,11 +437,7 @@ function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
     return;
   }
 
-  if (
-    !panel.contains(activeElement) ||
-    activeElement === panel ||
-    activeElement === last
-  ) {
+  if (!panel.contains(activeElement) || activeElement === panel || activeElement === last) {
     first?.focus({ preventScroll: true });
     return;
   }
@@ -507,10 +447,7 @@ function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
   });
 }
 
-function registerOpenDrawer(
-  ownerDocument: Document,
-  entry: PersistentDrawerStackEntry,
-): () => void {
+function registerOpenDrawer(ownerDocument: Document, entry: PersistentDrawerStackEntry): () => void {
   let stack = readPersistentDrawerStack(ownerDocument);
   if (stack === undefined) {
     const entries: PersistentDrawerStackEntry[] = [];
@@ -523,16 +460,16 @@ function registerOpenDrawer(
       if (topEntry === undefined || panel === null) {
         return;
       }
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         topEntry.dismissOnEscape(event);
         event.preventDefault();
-      } else if (event.key === "Tab") {
+      } else if (event.key === 'Tab') {
         handleDrawerTab(event, panel);
       }
     };
     stack = { entries, handleKeyDown };
     Reflect.set(ownerDocument, PERSISTENT_DRAWER_STACK_KEY, stack);
-    ownerDocument.addEventListener("keydown", handleKeyDown);
+    ownerDocument.addEventListener('keydown', handleKeyDown);
   }
   stack.entries.push(entry);
 
@@ -546,7 +483,7 @@ function registerOpenDrawer(
       currentStack.entries.splice(index, 1);
     }
     if (currentStack.entries.length === 0) {
-      ownerDocument.removeEventListener("keydown", currentStack.handleKeyDown);
+      ownerDocument.removeEventListener('keydown', currentStack.handleKeyDown);
       Reflect.deleteProperty(ownerDocument, PERSISTENT_DRAWER_STACK_KEY);
     }
   };
@@ -582,10 +519,7 @@ export function usePersistentOverlayFocus({
     const ownerDocument = panel.ownerDocument;
     const previousFocus = ownerDocument.activeElement;
     returnFocusRef.current =
-      previousFocus instanceof HTMLElement &&
-      previousFocus !== ownerDocument.body
-        ? previousFocus
-        : null;
+      previousFocus instanceof HTMLElement && previousFocus !== ownerDocument.body ? previousFocus : null;
     const unregister = registerOpenDrawer(ownerDocument, {
       panel: () => panelRef.current,
       dismissOnEscape: (event) => {
@@ -603,19 +537,13 @@ export function usePersistentOverlayFocus({
     if (previousOpenRef.current && !open) {
       onBeforeCloseAutoFocus?.();
       const returnFocus = returnFocusRef.current;
-      if (
-        returnFocus?.isConnected &&
-        returnFocus.closest('[aria-hidden="true"], [inert]') === null
-      ) {
+      if (returnFocus?.isConnected && returnFocus.closest('[aria-hidden="true"], [inert]') === null) {
         returnFocus.focus({ preventScroll: true });
         if (returnFocus.ownerDocument.activeElement !== returnFocus) {
           const ownerWindow = returnFocus.ownerDocument.defaultView;
           if (ownerWindow !== null) {
             const frame = ownerWindow.requestAnimationFrame(() => {
-              if (
-                returnFocus.isConnected &&
-                returnFocus.closest('[aria-hidden="true"], [inert]') === null
-              ) {
+              if (returnFocus.isConnected && returnFocus.closest('[aria-hidden="true"], [inert]') === null) {
                 returnFocus.focus({ preventScroll: true });
               }
               onAfterCloseAutoFocus?.();
@@ -697,7 +625,7 @@ export function PersistentResponsiveDrawerShell({
     if (!closeOnBackdropClick) return;
     if (originalEvent !== null) {
       const outsideEvent: DrawerPointerDownOutsideEvent = new CustomEvent(
-        "dismissableLayer.pointerDownOutside",
+        'dismissableLayer.pointerDownOutside',
         { cancelable: true, detail: { originalEvent } },
       );
       onPointerDownOutside?.(outsideEvent);
@@ -722,10 +650,7 @@ export function PersistentResponsiveDrawerShell({
 
   React.useEffect(() => {
     settledStateRef.current = null;
-    const timeout = window.setTimeout(
-      () => reportSettled(open),
-      motionDurationMs + 50,
-    );
+    const timeout = window.setTimeout(() => reportSettled(open), motionDurationMs + 50);
     return () => window.clearTimeout(timeout);
   }, [motionDurationMs, open, reportSettled]);
 
@@ -736,12 +661,10 @@ export function PersistentResponsiveDrawerShell({
       if (panel === null || backdrop === null) {
         return;
       }
-      panel.style.transition = animate ? transition : "none";
+      panel.style.transition = animate ? transition : 'none';
       panel.style.transform = `translate3d(0, ${offsetY}px, 0)`;
-      backdrop.style.transition = animate ? backdropTransition : "none";
-      backdrop.style.opacity = String(
-        Math.max(0, Math.min(1, 1 - offsetY / height)),
-      );
+      backdrop.style.transition = animate ? backdropTransition : 'none';
+      backdrop.style.opacity = String(Math.max(0, Math.min(1, 1 - offsetY / height)));
     },
     [backdropTransition, transition],
   );
@@ -781,11 +704,7 @@ export function PersistentResponsiveDrawerShell({
         drag.lastY = event.clientY;
         drag.lastTimeMs = nowMs;
       }
-      setDragPosition(
-        Math.max(0, event.clientY - drag.startY),
-        drag.height,
-        false,
-      );
+      setDragPosition(Math.max(0, event.clientY - drag.startY), drag.height, false);
       event.preventDefault();
     },
     [setDragPosition],
@@ -814,7 +733,7 @@ export function PersistentResponsiveDrawerShell({
     [requestClose, setDragPosition],
   );
 
-  const portalTarget = typeof document === "undefined" ? null : document.body;
+  const portalTarget = typeof document === 'undefined' ? null : document.body;
   if (portalTarget === null) {
     return null;
   }
@@ -826,11 +745,11 @@ export function PersistentResponsiveDrawerShell({
         {...portalScopeProps}
         aria-hidden="true"
         data-persistent-drawer-backdrop=""
-        data-state={open ? "open" : "closed"}
+        data-state={open ? 'open' : 'closed'}
         className="fixed inset-0 z-50 bg-black/40"
         style={{
           opacity: open ? 1 : 0,
-          pointerEvents: open ? "auto" : "none",
+          pointerEvents: open ? 'auto' : 'none',
           transition: backdropTransition,
         }}
         onPointerDown={(event) => {
@@ -843,31 +762,26 @@ export function PersistentResponsiveDrawerShell({
         ref={panelRef}
         {...portalScopeProps}
         aria-hidden={!open}
-        aria-labelledby={
-          labelledBy ?? (srLabel === undefined ? undefined : labelId)
-        }
+        aria-labelledby={labelledBy ?? (srLabel === undefined ? undefined : labelId)}
         aria-describedby={describedBy}
         aria-modal={open || undefined}
         data-bb-portaled-overlay=""
         data-persistent-drawer-content=""
-        data-state={open ? "open" : "closed"}
+        data-state={open ? 'open' : 'closed'}
         inert={!open}
         role="dialog"
         tabIndex={-1}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[calc(92dvh-var(--bb-drawer-keyboard-inset,0px))] flex-col rounded-t-xl border bg-background pb-[var(--bb-safe-area-bottom,env(safe-area-inset-bottom))] outline-none",
+          'fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[calc(92dvh-var(--bb-drawer-keyboard-inset,0px))] flex-col rounded-t-xl border bg-background pb-[var(--bb-safe-area-bottom,env(safe-area-inset-bottom))] outline-none',
           contentClassName,
         )}
         style={{
-          transform: open ? "translate3d(0, 0, 0)" : "translate3d(0, 100%, 0)",
+          transform: open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)',
           transition,
-          willChange: open ? "transform" : undefined,
+          willChange: open ? 'transform' : undefined,
         }}
         onTransitionEnd={(event) => {
-          if (
-            event.currentTarget === event.target &&
-            event.propertyName === "transform"
-          ) {
+          if (event.currentTarget === event.target && event.propertyName === 'transform') {
             reportSettled(open);
           }
         }}

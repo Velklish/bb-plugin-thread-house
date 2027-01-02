@@ -5,7 +5,9 @@ Only the selected Folder editor Project uses repository discovery and assignment
 ## Manage folders
 
 Choose Folders → Manage folders to open the full editor. Use Back to Folders to return to the three views.
+
 ## Find recent work in the editor
+
 Create virtual folders with New folder, nest folders by dropping onto their center, and reorder them by dropping at the top or bottom edge. Every folder has a menu and a right-click menu for Pin folder, Sort by, and folder management. No folders are pinned automatically.
 Collapsing a folder also collapses its nested folders. If a nested folder remains visible on the path to an opened or active thread, expanding that folder also expands its path. Empty folders keep their actions but have no disclosure arrow.
 Drag threads by the Drag to organize handle to reorder siblings or organize a task and its children in a folder. Agents started later follow their parent's folder. Threads and folders that appear after a manual order are shown above it, newest first. Text keeps BB split drag. Checkout paths and repository metadata stay intact. Automatic folder and Restore thread locations undo manual thread placement, including after clone merging.

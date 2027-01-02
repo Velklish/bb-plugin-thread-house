@@ -1,0 +1,65 @@
+{
+  "visibility": "public",
+  "stack": "bb-plugin",
+  "owner": {
+    "name": "Velklish",
+    "email": "51789837+Velklish@users.noreply.github.com"
+  },
+  "allowedBranches": ["main"],
+  "historyAnchor": "cdd47cebbd271a1853297da05631e46a722a311b",
+  "requirePrivateRules": true,
+  "englishOnly": {
+    "enabled": true
+  },
+  "release": {
+    "checkDist": false,
+    "checkImports": false,
+    "checkLock": false,
+    "checkPins": false
+  },
+  "overrides": {
+    "knip": {
+      "entry": [
+        "app.tsx",
+        "host.ts",
+        "server.ts",
+        "*.test.{ts,tsx}",
+        "scripts/*.mjs",
+        "components/ui/**/*.{ts,tsx}",
+        "lib/utils.ts",
+        "contracts.ts",
+        "hooks/*.ts"
+      ],
+      "project": ["**/*.{ts,tsx,mjs}", "!dist/**"],
+      "ignoreBinaries": ["bb"]
+    },
+    "oxlint": {
+      "overrides": [
+        {
+          "files": [
+            "app.tsx",
+            "sidebar-view.tsx",
+            "folder-row.tsx",
+            "dropdown-menu.tsx",
+            "responsive-overlay.tsx"
+          ],
+          "rules": {
+            "jsx-a11y/prefer-tag-over-role": "off"
+          }
+        },
+        {
+          "files": ["app.tsx", "sidebar-view.tsx", "use-repository-data.ts"],
+          "rules": {
+            "react/set-state-in-effect": "off"
+          }
+        },
+        {
+          "files": ["app.tsx"],
+          "rules": {
+            "jsx-a11y/no-autofocus": "off"
+          }
+        }
+      ]
+    }
+  }
+}

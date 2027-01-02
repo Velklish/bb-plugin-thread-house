@@ -29,7 +29,6 @@ Repository loading automatically retries temporary network failures up to three 
 
 Reordering sibling threads switches their folder to **Manual** sorting; threads and folders that appear after a manual order was saved are shown above it, newest first. A thread without its own location follows the nearest ancestor that was moved to a folder, so agents started later stay with their parent.
 
-
 Use **Move to…** in thread or folder actions to organize without dragging. If repository labels collide, the destination includes the checkout path, even for nested folders. Children follow a moved parent unless they have a separate placement; **Automatic folder** preserves those independently placed children. **Undo** restores the last layout change in this window, without changing Updated or collapse preferences. Receiving a layout from another window clears Undo.
 
 Use Tab to enter the tree at a visible row or reach its actions, Arrow Up/Down and Home/End to navigate, Arrow Left/Right to collapse, expand, or reach a parent, and Enter to open a thread. A folder still reports itself as collapsed when it shows only retained threads. Its disclosure control explains why those rows are visible. Empty folders have no disclosure control but keep their actions. **Recent** marks parent rows with descendants waiting for input and is hidden when it has no entries. **Show all** clears an Updated filter with no matches in the enabled Project.

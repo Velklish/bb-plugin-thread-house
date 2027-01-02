@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install promptogate install-hooks
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm exec --yes --ignore-scripts --package=bb-app@0.52.0 -- npm run build
+      - run: npx --no-install promptogate lint
+      - name: Check history
+        env:
+          PROMPTOGATE_PRIVATE_RULES: ${{ secrets.PROMPTOGATE_PRIVATE_RULES }}
+        run: |
+          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}" == "true" && -z "$PROMPTOGATE_PRIVATE_RULES" ]]; then
+            npx --no-install promptogate check --history --allow-missing-private-rules
+          else
+            npx --no-install promptogate check --history --require-private-rules
+          fi

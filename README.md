@@ -74,13 +74,16 @@ Each load reads an environment once, even when several assignments refer to it. 
 
 ## Develop
 
-With BB and Node.js installed:
+Use BB 0.52.0 and Node.js 26. Configure local private rules before committing or pushing.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+npx --no-install promptogate install-hooks
 npm test
 npm run typecheck
 npm run build
+npx --no-install promptogate lint
+npx --no-install promptogate check --history --require-private-rules
 bb plugin install path:/absolute/path/to/bb-plugin-thread-house
 ```
 
